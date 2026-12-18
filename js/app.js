@@ -181,7 +181,9 @@ class ChallanApp {
         if (amountTextInput) {
             amountTextInput.addEventListener('input', (e) => {
                 // Only allow numbers
-                let value = e.target.value.replace(/[^0-9]/g, '');
+                const value = e.target.value.replace(/[^0-9]/g, '');
+                e.target.value = value;
+                this.transactionData.amount = Number(value) || 0;
                 
                 // Update display
                 this.updateAmountDisplay(value);
