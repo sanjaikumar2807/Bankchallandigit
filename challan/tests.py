@@ -5,11 +5,17 @@ Test cases for Bank Challan Machine Application.
 from django.test import TestCase
 from django.contrib.auth.models import User
 from django.utils import timezone
+from django.core.exceptions import ValidationError
 from decimal import Decimal
 import json
 
 from .models import Account, Transaction, Challan, Session, SystemLog
-from .utils import validate_account_number, validate_amount, format_currency
+from .utils import (
+    validate_account_number,
+    validate_amount,
+    format_currency,
+    check_daily_limit,
+)
 
 
 class AccountModelTests(TestCase):
@@ -141,8 +147,14 @@ class SessionModelTests(TestCase):
     
     def test_add_transaction(self):
         self.session.add_transaction(Decimal('1000.00'))
+        self.session.refresh_from_db()
         self.assertEqual(self.session.transaction_count, 1)
         self.assertEqual(self.session.total_amount, Decimal('1000.00'))
+
+        self.session.add_transaction('250.50')
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.transaction_count, 2)
+        self.assertEqual(self.session.total_amount, Decimal('1250.50'))
     
     def test_session_str(self):
         expected = 'TEST_SESSION_123 - ' + self.session.started_at.strftime('%Y-%m-%d %H:%M')
@@ -174,6 +186,28 @@ class UtilsTests(TestCase):
         self.assertEqual(format_currency(1000), '₹1,000.00')
         self.assertEqual(format_currency(1000.50), '₹1,000.50')
         self.assertEqual(format_currency(100000), '₹100,000.00')
+
+    def test_check_daily_limit_raises_when_limit_exceeded(self):
+        account = Account.objects.create(
+            account_number='999999999999',
+            account_holder_name='Daily Limit User',
+            account_type='savings',
+        )
+        Transaction.objects.create(
+            account=account,
+            transaction_type='deposit',
+            amount=Decimal('500000.00'),
+            status='completed',
+        )
+        Transaction.objects.create(
+            account=account,
+            transaction_type='deposit',
+            amount=Decimal('500000.00'),
+            status='completed',
+        )
+
+        with self.assertRaises(ValidationError):
+            check_daily_limit(account.account_number, 'deposit', '1.00')
 
 
 class ViewTests(TestCase):
@@ -219,6 +253,84 @@ class ViewTests(TestCase):
         response_data = json.loads(response.content)
         self.assertTrue(response_data['success'])
         self.assertIn('transaction_id', response_data['data'])
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.balance, Decimal('11000.00'))
+
+        transaction_obj = Transaction.objects.get(
+            transaction_id=response_data['data']['transaction_id']
+        )
+        self.assertEqual(transaction_obj.amount, Decimal('1000.00'))
+
+    def test_create_challan_view_normalizes_numeric_amount(self):
+        data = {
+            'transaction_type': 'deposit',
+            'account_number': self.account.account_number,
+            'account_holder_name': self.account.account_holder_name,
+            'amount': 1000.50,
+        }
+
+        response = self.client.post(
+            '/api/challan/create/',
+            data=json.dumps(data),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 201)
+        response_data = response.json()
+        self.assertTrue(response_data['success'])
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.balance, Decimal('11000.50'))
+
+        transaction_obj = Transaction.objects.get(
+            transaction_id=response_data['data']['transaction_id']
+        )
+        self.assertEqual(transaction_obj.amount, Decimal('1000.50'))
+        self.assertTrue(Challan.objects.filter(transaction=transaction_obj).exists())
+
+    def test_insufficient_withdrawal_rolls_back_transaction_and_new_account(self):
+        account_number = '999999999999'
+        data = {
+            'transaction_type': 'withdrawal',
+            'account_number': account_number,
+            'account_holder_name': 'No Balance User',
+            'amount': '500.00',
+        }
+
+        response = self.client.post(
+            '/api/transaction/create/',
+            data=json.dumps(data),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['error'], 'Insufficient balance')
+        self.assertFalse(Account.objects.filter(account_number=account_number).exists())
+        self.assertFalse(
+            Transaction.objects.filter(account__account_number=account_number).exists()
+        )
+
+    def test_insufficient_challan_withdrawal_rolls_back_all_records(self):
+        account_number = '888888888888'
+        data = {
+            'transaction_type': 'withdrawal',
+            'account_number': account_number,
+            'account_holder_name': 'No Balance User',
+            'amount': 500.0,
+        }
+
+        response = self.client.post(
+            '/api/challan/create/',
+            data=json.dumps(data),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['error'], 'Insufficient balance')
+        self.assertFalse(Account.objects.filter(account_number=account_number).exists())
+        self.assertFalse(
+            Transaction.objects.filter(account__account_number=account_number).exists()
+        )
+        self.assertEqual(Challan.objects.count(), 0)
     
     def test_create_transaction_view_invalid_amount(self):
         data = {

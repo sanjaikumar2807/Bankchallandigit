@@ -91,7 +91,7 @@ class Transaction(models.Model):
         ]
     
     def __str__(self):
-        return f"{self.transaction_id} - {self.get_transaction_type_display()} - ₹{self.amount}"
+        return f"{self.transaction_id} - {self.get_transaction_type_display()} - ₹{self.amount:,.2f}"
     
     def save(self, *args, **kwargs):
         if not self.transaction_id:
@@ -100,10 +100,9 @@ class Transaction(models.Model):
     
     def generate_transaction_id(self):
         """Generate unique transaction ID."""
-        import random
-        timestamp = timezone.now().strftime('%Y%m%d%H%M%S')
-        random_num = random.randint(1000, 9999)
-        return f"TXN{timestamp}{random_num}"
+        # Keep the ID within the model's 20-character limit while using
+        # enough UUID entropy to make collisions vanishingly unlikely.
+        return f"TXN{uuid.uuid4().hex[:17].upper()}"
     
     def get_formatted_amount(self):
         """Return formatted amount with Indian rupee symbol."""
@@ -209,8 +208,10 @@ class Session(models.Model):
     
     def add_transaction(self, amount):
         """Add transaction to session statistics."""
+        from decimal import Decimal
+
         self.transaction_count += 1
-        self.total_amount += amount
+        self.total_amount = Decimal(str(self.total_amount)) + Decimal(str(amount))
         self.save(update_fields=['transaction_count', 'total_amount'])
 
 

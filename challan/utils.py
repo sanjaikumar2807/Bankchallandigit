@@ -5,7 +5,9 @@ Utility functions for Bank Challan Machine Application.
 import re
 import random
 import string
+import uuid
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 
 
@@ -56,9 +58,7 @@ def format_account_number(account_number):
 
 def generate_transaction_id():
     """Generate a unique transaction ID."""
-    timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
-    random_num = random.randint(1000, 9999)
-    return f"TXN{timestamp}{random_num}"
+    return f"TXN{uuid.uuid4().hex[:17].upper()}"
 
 
 def generate_challan_number():
@@ -311,24 +311,24 @@ def check_daily_limit(account_number, transaction_type, amount, date=None):
         date = timezone.now().date()
     
     try:
-        daily_total = Transaction.objects.filter(
-            account__account_number=account_number.replace(' ', ''),
-            transaction_type=transaction_type,
-            created_at__date=date,
-            status='completed'
-        ).aggregate(total=Sum('amount'))['total'] or 0
-        
-        limits = get_transaction_limits()
-        daily_limit = limits.get(transaction_type, {}).get('daily_limit', 1000000)
-        
-        if daily_total + float(amount) > daily_limit:
-            raise ValidationError(f"Daily limit of ₹{daily_limit:,} exceeded")
-        
-        return daily_total
-        
-    except Exception as e:
-        # If there's an error checking the limit, allow the transaction
-        return 0
+        amount_decimal = Decimal(str(amount))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationError("Invalid amount format")
+
+    daily_total = Transaction.objects.filter(
+        account__account_number=account_number.replace(' ', ''),
+        transaction_type=transaction_type,
+        created_at__date=date,
+        status='completed'
+    ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+
+    limits = get_transaction_limits()
+    daily_limit = limits.get(transaction_type, {}).get('daily_limit', 1000000)
+
+    if daily_total + amount_decimal > Decimal(str(daily_limit)):
+        raise ValidationError(f"Daily limit of ₹{daily_limit:,} exceeded")
+
+    return daily_total
 
 
 def create_audit_log(action, user_id=None, details=None):

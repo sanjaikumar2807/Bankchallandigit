@@ -13,12 +13,17 @@ from django.conf import settings
 import json
 import logging
 import uuid
+from decimal import Decimal, InvalidOperation
 
 from .models import Account, Transaction, Challan, Session, SystemLog, PrinterStatus
 from .serializers import TransactionSerializer, ChallanSerializer
 from .utils import validate_account_number, validate_amount, generate_session_id
 
 logger = logging.getLogger(__name__)
+
+
+class InsufficientBalanceError(Exception):
+    """Raised to roll back an attempted withdrawal with insufficient funds."""
 
 
 @require_http_methods(["GET"])
@@ -147,9 +152,17 @@ def create_challan_api(request):
                 'error': 'Invalid amount (must be between ₹1 and ₹10,00,000)'
             }, status=400)
 
+        try:
+            amount = Decimal(str(data['amount']))
+        except (InvalidOperation, TypeError, ValueError):
+            return JsonResponse({
+                'success': False,
+                'error': 'Invalid amount (must be between ₹1 and ₹10,00,000)'
+            }, status=400)
+
         with transaction.atomic():
             # Get or create account
-            account, _ = Account.objects.get_or_create(
+            account, _ = Account.objects.select_for_update().get_or_create(
                 account_number=acct_num,
                 defaults={
                     'account_holder_name': data['account_holder_name'],
@@ -157,11 +170,16 @@ def create_challan_api(request):
                 }
             )
 
+            account.balance = Decimal(str(account.balance))
+
+            if data['transaction_type'] == 'withdrawal' and account.balance < amount:
+                raise InsufficientBalanceError
+
             # Create transaction
             txn = Transaction.objects.create(
                 account=account,
                 transaction_type=data['transaction_type'],
-                amount=data['amount'],
+                amount=amount,
                 description=data.get('description', ''),
                 status='completed',
                 completed_at=timezone.now(),
@@ -171,12 +189,9 @@ def create_challan_api(request):
 
             # Update account balance
             if data['transaction_type'] == 'deposit':
-                account.balance += data['amount']
+                account.balance += amount
             elif data['transaction_type'] == 'withdrawal':
-                if account.balance >= data['amount']:
-                    account.balance -= data['amount']
-                else:
-                    raise ValueError('Insufficient balance')
+                account.balance -= amount
             account.save()
 
             # Generate challan content
@@ -226,10 +241,10 @@ def create_challan_api(request):
             'success': False,
             'error': 'Invalid JSON data'
         }, status=400)
-    except ValueError as ve:
+    except InsufficientBalanceError:
         return JsonResponse({
             'success': False,
-            'error': str(ve)
+            'error': 'Insufficient balance'
         }, status=400)
     except Exception as e:
         logger.error(f"Error creating challan: {str(e)}")
@@ -266,28 +281,38 @@ def create_transaction(request):
                 'success': False,
                 'error': 'Invalid amount'
             }, status=400)
-        
-        # Get or create account
-        account, created = Account.objects.get_or_create(
-            account_number=data['account_number'].replace(' ', ''),
-            defaults={
-                'account_holder_name': data['account_holder_name'],
-                'account_type': 'savings'  # Default type
-            }
-        )
-        
-        if not created:
-            # Update account holder name if different
-            if account.account_holder_name != data['account_holder_name']:
-                account.account_holder_name = data['account_holder_name']
-                account.save()
-        
-        # Create transaction
+
+        try:
+            amount = Decimal(str(data['amount']))
+        except (InvalidOperation, TypeError, ValueError):
+            return JsonResponse({
+                'success': False,
+                'error': 'Invalid amount'
+            }, status=400)
+
         with transaction.atomic():
+            # Keep account creation, balance validation, and transaction
+            # creation in one unit so failed withdrawals leave no records.
+            account, created = Account.objects.select_for_update().get_or_create(
+                account_number=data['account_number'].replace(' ', ''),
+                defaults={
+                    'account_holder_name': data['account_holder_name'],
+                    'account_type': 'savings'  # Default type
+                }
+            )
+
+            if not created and account.account_holder_name != data['account_holder_name']:
+                account.account_holder_name = data['account_holder_name']
+
+            account.balance = Decimal(str(account.balance))
+
+            if data['transaction_type'] == 'withdrawal' and account.balance < amount:
+                raise InsufficientBalanceError
+
             transaction_obj = Transaction.objects.create(
                 account=account,
                 transaction_type=data['transaction_type'],
-                amount=data['amount'],
+                amount=amount,
                 description=data.get('description', ''),
                 to_account_number=data.get('to_account_number', ''),
                 to_account_holder_name=data.get('to_account_holder_name', ''),
@@ -298,15 +323,9 @@ def create_transaction(request):
             
             # Update account balance for deposits and withdrawals
             if data['transaction_type'] == 'deposit':
-                account.balance += data['amount']
+                account.balance += amount
             elif data['transaction_type'] == 'withdrawal':
-                if account.balance >= data['amount']:
-                    account.balance -= data['amount']
-                else:
-                    return JsonResponse({
-                        'success': False,
-                        'error': 'Insufficient balance'
-                    }, status=400)
+                account.balance -= amount
             
             account.save()
             
@@ -319,7 +338,7 @@ def create_transaction(request):
                         'user_agent': request.META.get('HTTP_USER_AGENT', '')
                     }
                 )
-                session_obj.add_transaction(data['amount'])
+                session_obj.add_transaction(amount)
             
             # Log transaction
             SystemLog.objects.create(
@@ -332,7 +351,7 @@ def create_transaction(request):
                 session_id=data.get('session_id', ''),
                 extra_data={
                     'transaction_id': str(transaction_obj.id),
-                    'amount': str(data['amount']),
+                    'amount': str(amount),
                     'type': data['transaction_type']
                 }
             )
@@ -352,6 +371,11 @@ def create_transaction(request):
         return JsonResponse({
             'success': False,
             'error': 'Invalid JSON data'
+        }, status=400)
+    except InsufficientBalanceError:
+        return JsonResponse({
+            'success': False,
+            'error': 'Insufficient balance'
         }, status=400)
     except Exception as e:
         logger.error(f"Error creating transaction: {str(e)}")

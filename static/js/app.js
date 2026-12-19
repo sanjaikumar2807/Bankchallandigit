@@ -91,6 +91,9 @@ class ChallanApp {
         
         // Handle amount input
         this.setupAmountInput();
+        document.querySelectorAll('[data-input-method]').forEach(button => {
+            button.addEventListener('click', () => this.setInputMethod(button.dataset.inputMethod));
+        });
     }
     
     handleKeyPress(event) {
@@ -181,7 +184,9 @@ class ChallanApp {
         if (amountTextInput) {
             amountTextInput.addEventListener('input', (e) => {
                 // Only allow numbers
-                let value = e.target.value.replace(/[^0-9]/g, '');
+                const value = e.target.value.replace(/[^0-9]/g, '');
+                e.target.value = value;
+                this.transactionData.amount = Number(value) || 0;
                 
                 // Update display
                 this.updateAmountDisplay(value);
@@ -259,6 +264,8 @@ class ChallanApp {
     restartSession() {
         // Reset session
         this.sessionTimer = 300;
+        this.lastApiResponse = null;
+        this._lastFetchedAccount = null;
         this.transactionData = {
             type: null,
             accountNumber: '',
@@ -281,11 +288,23 @@ class ChallanApp {
     }
     
     clearAllInputs() {
-        // Clear all form inputs
-        const inputs = document.querySelectorAll('input');
-        inputs.forEach(input => {
-            input.value = '';
+        // Clear transaction inputs and keep saved accessibility preferences.
+        document.querySelectorAll('.screen input').forEach(input => {
+            if (input.type === 'checkbox') {
+                input.checked = false;
+            } else {
+                input.value = '';
+            }
         });
+        const accountInput = document.getElementById('account-number');
+        if (accountInput) delete accountInput.dataset.actualValue;
+
+        const lookupBadge = document.getElementById('account-lookup-badge');
+        if (lookupBadge) {
+            lookupBadge.textContent = '';
+            lookupBadge.className = 'account-lookup-badge';
+            lookupBadge.style.display = 'none';
+        }
         
         // Reset amount display
         this.updateAmountDisplay(0);
@@ -379,9 +398,9 @@ class ChallanApp {
     // Amount Input Methods
     setInputMethod(method) {
         // Update method buttons
-        const methodBtns = document.querySelectorAll('.method-btn');
-        methodBtns.forEach(btn => btn.classList.remove('active'));
-        event.target.closest('.method-btn').classList.add('active');
+        document.querySelectorAll('[data-input-method]').forEach(button => {
+            button.classList.toggle('active', button.dataset.inputMethod === method);
+        });
         
         // Show corresponding input method
         const inputMethods = document.querySelectorAll('.input-method');
@@ -437,7 +456,7 @@ class ChallanApp {
     updateAmountDisplay(amount) {
         const displayElement = document.getElementById('amount-display');
         if (displayElement) {
-            displayElement.textContent = parseInt(amount).toLocaleString('en-IN');
+            displayElement.textContent = (Number(amount) || 0).toLocaleString('en-IN');
         }
         
         // Update text input if visible
@@ -452,10 +471,7 @@ class ChallanApp {
         this.updateAmountDisplay(0);
         
         // Reset to keypad input
-        const keypadBtn = document.querySelector('.method-btn');
-        if (keypadBtn) {
-            keypadBtn.click();
-        }
+        this.setInputMethod('keypad');
     }
     
     proceedToConfirmation() {
@@ -530,6 +546,7 @@ class ChallanApp {
         const formattedDate = date.toLocaleDateString('en-IN');
         const formattedTime = date.toLocaleTimeString('en-IN');
         const formattedAccount = this.transactionData.accountNumber.replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3');
+        const challanNumber = this.generateChallanNumber();
         
         const challanHTML = `
             <div class="challan-header">
@@ -538,7 +555,7 @@ class ChallanApp {
                     <p>Official Bank Document</p>
                 </div>
                 <div class="challan-number">
-                    <p>Challan No: ${this.generateChallanNumber()}</p>
+                    <p>Challan No: ${challanNumber}</p>
                 </div>
             </div>
             
@@ -601,7 +618,7 @@ class ChallanApp {
                 </div>
                 <div class="barcode">
                     <div class="barcode-lines"></div>
-                    <div class="barcode-number">${this.generateChallanNumber()}</div>
+                    <div class="barcode-number">${challanNumber}</div>
                 </div>
             </div>
         `;
@@ -661,6 +678,10 @@ class ChallanApp {
         const nameInput = document.getElementById('account-holder-name');
         const confirmInput = document.getElementById('confirm-account-number');
         const badge = document.getElementById('account-lookup-badge');
+        const accountInput = document.getElementById('account-number');
+        const transactionData = this.transactionData;
+        const lookupIsCurrent = () => this.transactionData === transactionData
+            && accountInput?.value.replace(/[^0-9]/g, '') === clean;
         
         if (badge) {
             badge.style.display = 'inline-flex';
@@ -673,6 +694,7 @@ class ChallanApp {
                 headers: { 'Accept': 'application/json' }
             });
             const data = await response.json();
+            if (!lookupIsCurrent()) return null;
             
             if (data.success && data.data) {
                 this._lastFetchedAccount = clean;
@@ -719,7 +741,7 @@ class ChallanApp {
             }
         } catch (error) {
             console.error('Error fetching customer details:', error);
-            if (badge) {
+            if (badge && lookupIsCurrent()) {
                 badge.style.display = 'none';
             }
             return null;
@@ -795,7 +817,7 @@ class ChallanApp {
             const result = await response.json();
             this.hideLoadingSpinner();
             
-            if (result.success) {
+            if (response.ok && result.success) {
                 this.lastApiResponse = result;
                 // Show challan screen with API-generated data
                 this.showScreen('challan-screen');
@@ -809,10 +831,8 @@ class ChallanApp {
         } catch (error) {
             this.hideLoadingSpinner();
             console.error('API Error:', error);
-            // Fallback: generate locally
-            this.showNotification('Server unavailable — generating challan locally.', 'warning');
-            this.showScreen('challan-screen');
-            this.generateChallanContent();
+            this.showNotification('Could not verify challan creation. Check transaction status before trying again.', 'error');
+            this.speakText('Could not verify challan creation.');
         }
     }
     
@@ -1349,10 +1369,6 @@ function selectTransactionType(type) {
 
 function proceedToAmount() {
     window.challanApp.proceedToAmount();
-}
-
-function setInputMethod(method) {
-    window.challanApp.setInputMethod(method);
 }
 
 function addDigit(digit) {

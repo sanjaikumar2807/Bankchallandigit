@@ -365,6 +365,21 @@ python -m http.server 8000
 3. **Run Web Server**: `python -m http.server 8000`
 4. **Access Application**: Open `http://localhost:8000`
 
+## Automated testing
+
+Run the Django and frontend regression tests from the project directory after installing the Python requirements and Node.js.
+
+```sh
+python manage.py test challan
+node --test tests/*.test.js
+```
+
+After a Render deploy, run the smoke tests to check the homepage, static assets, API health, and invalid-input handling. The checks use no real account details and submit no valid transactions. They default to the live Render URL and accept `LIVE_BASE_URL` for another deployment.
+
+```sh
+python -m unittest discover -s tests -p live_smoke.py -v
+```
+
 ## 🔧 Configuration
 
 ### Frontend Configuration
