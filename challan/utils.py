@@ -16,8 +16,23 @@ def validate_account_number(account_number):
     Validate account number format.
     Should be exactly 12 digits.
     """
-    clean_number = account_number.replace(' ', '')
-    return bool(re.match(r'^\d{12}$', clean_number))
+    if not isinstance(account_number, str):
+        return False
+    return bool(re.fullmatch(r'[0-9]{12}', account_number.replace(' ', '')))
+
+
+def parse_amount(amount):
+    """Return a positive Decimal amount represented exactly in paise."""
+    invalid_amount = 'Invalid amount. Enter ₹0.01 to ₹10,00,000 with at most two decimal places.'
+    try:
+        amount = Decimal(str(amount))
+        if amount.is_finite() and 0 < amount <= Decimal('1000000'):
+            rounded = amount.quantize(Decimal('0.01'))
+            if amount == rounded:
+                return rounded
+    except InvalidOperation:
+        pass
+    raise ValidationError(invalid_amount)
 
 
 def validate_amount(amount):
@@ -26,9 +41,9 @@ def validate_amount(amount):
     Should be a positive number with reasonable limits.
     """
     try:
-        amount_float = float(amount)
-        return amount_float > 0 and amount_float <= 1000000  # Max 10 lakh
-    except (ValueError, TypeError):
+        parse_amount(amount)
+        return True
+    except ValidationError:
         return False
 
 

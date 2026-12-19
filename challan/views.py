@@ -2,28 +2,74 @@
 Views for Bank Challan Machine Application.
 """
 
-from django.shortcuts import render
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from django.db import transaction
 from django.core.exceptions import ValidationError
-from django.conf import settings
 import json
 import logging
-import uuid
 from decimal import Decimal, InvalidOperation
 
 from .models import Account, Transaction, Challan, Session, SystemLog, PrinterStatus
-from .serializers import TransactionSerializer, ChallanSerializer
-from .utils import validate_account_number, validate_amount, generate_session_id
+from .serializers import TransactionSerializer
+from .utils import generate_session_id, parse_amount, validate_account_number
 
 logger = logging.getLogger(__name__)
 
 
 class InsufficientBalanceError(Exception):
     """Raised to roll back an attempted withdrawal with insufficient funds."""
+
+
+def parse_transaction_request(body):
+    """Validate and normalize data shared by the two transaction endpoints."""
+    try:
+        data = json.loads(body, parse_float=Decimal)
+    except (ValueError, InvalidOperation) as exc:
+        raise ValidationError('Invalid JSON data') from exc
+    if not isinstance(data, dict):
+        raise ValidationError('The request body must be a JSON object')
+
+    required_fields = ('transaction_type', 'account_number', 'account_holder_name', 'amount')
+    for field in required_fields:
+        if field not in data or data[field] is None:
+            raise ValidationError(f'{field} is required')
+
+    if data['transaction_type'] not in ('deposit', 'withdrawal'):
+        raise ValidationError('Transaction type must be deposit or withdrawal')
+    if not validate_account_number(data['account_number']):
+        raise ValidationError('Invalid 12-digit account number')
+    data['account_number'] = data['account_number'].replace(' ', '')
+
+    name = data['account_holder_name']
+    if not isinstance(name, str) or '\0' in name or not 1 <= len(name.strip()) <= 100:
+        raise ValidationError('Account holder name must contain 1 to 100 characters')
+    data['account_holder_name'] = name.strip()
+    data['amount'] = parse_amount(data['amount'])
+
+    if 'account_type' in data:
+        account_types = [value for value, _ in Account._meta.get_field('account_type').flatchoices]
+        if data['account_type'] not in account_types:
+            raise ValidationError('Invalid account type')
+
+    optional_text_fields = (
+        ('description', None, False),
+        ('session_id', 100, False),
+        ('to_account_number', 12, True),
+        ('to_account_holder_name', 100, True),
+    )
+    for field, max_length, nullable in optional_text_fields:
+        if field not in data or (nullable and data[field] is None):
+            continue
+        value = data[field]
+        if not isinstance(value, str) or '\0' in value:
+            raise ValidationError(f'{field} must be text')
+        if max_length is not None and len(value) > max_length:
+            raise ValidationError(f'{field} must contain at most {max_length} characters')
+
+    return data
 
 
 @require_http_methods(["GET"])
@@ -79,6 +125,7 @@ def scan_challan(request, barcode_number):
 
         txn = challan_obj.transaction
         acct = txn.account
+        local_time = timezone.localtime(txn.created_at)
 
         return JsonResponse({
             'success': True,
@@ -95,8 +142,8 @@ def scan_challan(request, barcode_number):
                     'type': txn.get_transaction_type_display(),
                     'amount': float(txn.amount),
                     'status': txn.status,
-                    'date': txn.created_at.strftime('%d-%m-%Y'),
-                    'time': txn.created_at.strftime('%H:%M:%S'),
+                    'date': local_time.strftime('%d-%m-%Y'),
+                    'time': local_time.strftime('%H:%M:%S'),
                 },
                 'account': {
                     'account_number': acct.account_number,
@@ -126,44 +173,13 @@ def create_challan_api(request):
     Creates Account (if needed), Transaction, and Challan in one atomic operation.
     """
     try:
-        data = json.loads(request.body)
-
-        # Validate required fields
-        required_fields = ['transaction_type', 'account_number', 'account_holder_name', 'amount']
-        for field in required_fields:
-            if not data.get(field):
-                return JsonResponse({
-                    'success': False,
-                    'error': f'{field} is required'
-                }, status=400)
-
-        # Validate account number
-        from .utils import validate_account_number, validate_amount
-        acct_num = data['account_number'].replace(' ', '')
-        if not validate_account_number(acct_num):
-            return JsonResponse({
-                'success': False,
-                'error': 'Invalid account number format (must be 12 digits)'
-            }, status=400)
-
-        if not validate_amount(data['amount']):
-            return JsonResponse({
-                'success': False,
-                'error': 'Invalid amount (must be between ₹1 and ₹10,00,000)'
-            }, status=400)
-
-        try:
-            amount = Decimal(str(data['amount']))
-        except (InvalidOperation, TypeError, ValueError):
-            return JsonResponse({
-                'success': False,
-                'error': 'Invalid amount (must be between ₹1 and ₹10,00,000)'
-            }, status=400)
+        data = parse_transaction_request(request.body)
+        amount = data['amount']
 
         with transaction.atomic():
             # Get or create account
             account, _ = Account.objects.select_for_update().get_or_create(
-                account_number=acct_num,
+                account_number=data['account_number'],
                 defaults={
                     'account_holder_name': data['account_holder_name'],
                     'account_type': data.get('account_type', 'savings'),
@@ -194,14 +210,8 @@ def create_challan_api(request):
                 account.balance -= amount
             account.save()
 
-            # Generate challan content
-            challan_content = generate_challan_content(txn)
-
-            # Create challan
-            challan_obj = Challan.objects.create(
-                transaction=txn,
-                content=challan_content,
-            )
+            challan_obj = create_challan_record(txn)
+            local_time = timezone.localtime(txn.created_at)
 
             # Log
             SystemLog.objects.create(
@@ -218,7 +228,7 @@ def create_challan_api(request):
                     'challan_number': challan_obj.challan_number,
                     'barcode_number': challan_obj.barcode_number,
                     'transaction_id': txn.transaction_id,
-                    'content': challan_content,
+                    'content': challan_obj.content,
                     'generated_at': challan_obj.generated_at.isoformat(),
                     'account': {
                         'account_number': account.account_number,
@@ -230,16 +240,16 @@ def create_challan_api(request):
                         'type': txn.get_transaction_type_display(),
                         'amount': float(txn.amount),
                         'status': txn.status,
-                        'date': txn.created_at.strftime('%d-%m-%Y'),
-                        'time': txn.created_at.strftime('%H:%M:%S'),
+                        'date': local_time.strftime('%d-%m-%Y'),
+                        'time': local_time.strftime('%H:%M:%S'),
                     }
                 }
             }, status=201)
 
-    except json.JSONDecodeError:
+    except ValidationError as exc:
         return JsonResponse({
             'success': False,
-            'error': 'Invalid JSON data'
+            'error': exc.messages[0]
         }, status=400)
     except InsufficientBalanceError:
         return JsonResponse({
@@ -258,43 +268,14 @@ def create_challan_api(request):
 def create_transaction(request):
     """Create a new transaction."""
     try:
-        data = json.loads(request.body)
-        
-        # Validate required fields
-        required_fields = ['transaction_type', 'account_number', 'account_holder_name', 'amount']
-        for field in required_fields:
-            if not data.get(field):
-                return JsonResponse({
-                    'success': False,
-                    'error': f'{field} is required'
-                }, status=400)
-        
-        # Validate data
-        if not validate_account_number(data['account_number']):
-            return JsonResponse({
-                'success': False,
-                'error': 'Invalid account number format'
-            }, status=400)
-        
-        if not validate_amount(data['amount']):
-            return JsonResponse({
-                'success': False,
-                'error': 'Invalid amount'
-            }, status=400)
-
-        try:
-            amount = Decimal(str(data['amount']))
-        except (InvalidOperation, TypeError, ValueError):
-            return JsonResponse({
-                'success': False,
-                'error': 'Invalid amount'
-            }, status=400)
+        data = parse_transaction_request(request.body)
+        amount = data['amount']
 
         with transaction.atomic():
             # Keep account creation, balance validation, and transaction
             # creation in one unit so failed withdrawals leave no records.
             account, created = Account.objects.select_for_update().get_or_create(
-                account_number=data['account_number'].replace(' ', ''),
+                account_number=data['account_number'],
                 defaults={
                     'account_holder_name': data['account_holder_name'],
                     'account_type': 'savings'  # Default type
@@ -367,10 +348,10 @@ def create_transaction(request):
                 }
             })
             
-    except json.JSONDecodeError:
+    except ValidationError as exc:
         return JsonResponse({
             'success': False,
-            'error': 'Invalid JSON data'
+            'error': exc.messages[0]
         }, status=400)
     except InsufficientBalanceError:
         return JsonResponse({
@@ -424,15 +405,9 @@ def generate_challan(request):
                 'error': 'Challan already generated for this transaction'
             }, status=400)
         
-        # Generate challan content
-        challan_content = generate_challan_content(transaction_obj)
-        
         # Create challan
         with transaction.atomic():
-            challan_obj = Challan.objects.create(
-                transaction=transaction_obj,
-                content=challan_content
-            )
+            challan_obj = create_challan_record(transaction_obj)
             
             # Update transaction status
             transaction_obj.status = 'completed'
@@ -458,7 +433,7 @@ def generate_challan(request):
                 'success': True,
                 'data': {
                     'challan_number': challan_obj.challan_number,
-                    'content': challan_content,
+                    'content': challan_obj.content,
                     'generated_at': challan_obj.generated_at.isoformat()
                 }
             })
@@ -800,17 +775,26 @@ def get_client_ip(request):
     return ip
 
 
-def generate_challan_content(transaction):
-    """Generate challan content."""
-    date = transaction.created_at
+def create_challan_record(transaction_obj):
+    """Assign the receipt number before formatting and saving its content."""
+    challan = Challan(transaction=transaction_obj)
+    challan.challan_number = challan.generate_challan_number()
+    challan.content = generate_challan_content(transaction_obj, challan.challan_number)
+    challan.save()
+    return challan
+
+
+def generate_challan_content(transaction, challan_number):
+    """Generate the text for a simulated transaction receipt."""
+    date = timezone.localtime(transaction.created_at)
     formatted_date = date.strftime('%d-%m-%Y')
     formatted_time = date.strftime('%H:%M:%S')
     formatted_account = transaction.account.get_formatted_account_number()
     
     content = f"""
-BANK CHALLAN RECEIPT
-Official Bank Document
-Challan No: {transaction.challan.challan_number if hasattr(transaction, 'challan') else 'TEMP'}
+BANK CHALLAN DEMO RECEIPT
+Academic simulation. No money was moved.
+Challan No: {challan_number}
 
 TRANSACTION DETAILS
 Type: {transaction.get_transaction_type_display()}
@@ -828,9 +812,7 @@ TOTAL AMOUNT: ₹{transaction.amount:,.2f}
 
 Transaction ID: {transaction.transaction_id}
 
-This is a computer-generated challan
-No signature required
-For queries: 1800-123-4567
+For academic demonstration only.
     """.strip()
     
     return content

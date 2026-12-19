@@ -125,4 +125,52 @@ for (const relativeScriptPath of ['js/app.js', 'static/js/app.js']) {
         assert.equal(notification.type, 'error');
         assert.match(notification.message, /Could not verify challan creation/);
     });
+
+    test(`${relativeScriptPath} uses the same-origin API and keeps the selected type after lookup`, () => {
+        const app = Object.create(loadChallanApp(scriptPath).prototype);
+        app.transactionData = { type: 'withdrawal', amount: 500 };
+        app.fillAccountInputs = () => {};
+
+        assert.equal(app.detectApiBaseUrl(), '/api');
+        app.populateFromScanResult({
+            source: 'challan',
+            data: {
+                account: { account_number: '900000000001', account_holder_name: 'Demo Savings' },
+                transaction: { type: 'Deposit', amount: 100 }
+            }
+        });
+
+        assert.equal(app.transactionData.accountNumber, '900000000001');
+        assert.equal(app.transactionData.type, 'withdrawal');
+        assert.equal(app.transactionData.amount, 500);
+    });
+
+    test(`${relativeScriptPath} shows the server receipt reference and prints only a saved receipt`, () => {
+        const preview = { innerHTML: '' };
+        const app = Object.create(loadChallanApp(scriptPath, {
+            elements: { 'challan-document': preview }
+        }).prototype);
+        const response = {
+            challan_number: 'CH-DEMO-001',
+            account: { account_number: '900000000001', account_holder_name: 'Demo Savings' },
+            transaction: { type: 'Deposit', amount: 500.25, transaction_id: 'TXN-DEMO-001' }
+        };
+        app.transactionData = {};
+        app.generateChallanContentFromApi(response);
+        assert.match(preview.innerHTML, /Challan No: CH-DEMO-001/);
+        assert.match(preview.innerHTML, /Lookup reference: CH-DEMO-001/);
+        assert.match(preview.innerHTML, /500\.25/);
+
+        let printCount = 0;
+        const context = { window: { challanApp: app, print() { printCount++; } } };
+        const printerPath = path.join(path.dirname(scriptPath), 'printer.js');
+        vm.runInNewContext(fs.readFileSync(printerPath, 'utf8'), context);
+        app.currentScreen = 'challan-screen';
+        context.printChallan();
+        assert.equal(printCount, 0);
+
+        app.lastApiResponse = { data: response };
+        context.printChallan();
+        assert.equal(printCount, 1);
+    });
 }

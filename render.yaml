@@ -2,7 +2,7 @@ services:
   - type: web
     name: bankchallandigit
     runtime: python
-    buildCommand: "./build.sh"
+    buildCommand: "bash ./build.sh"
     startCommand: "gunicorn bank_challan.wsgi:application --bind 0.0.0.0:$PORT"
     envVars:
       - key: DEBUG

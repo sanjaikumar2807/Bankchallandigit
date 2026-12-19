@@ -1,4 +1,4 @@
-// Thermal Printer Support for Bank Challan Machine
+// Experimental thermal printer simulation; the demo uses browser printing below.
 
 class ThermalPrinter {
     constructor() {
@@ -212,13 +212,13 @@ class ThermalPrinter {
         const formattedDate = date.toLocaleDateString('en-IN');
         const formattedTime = date.toLocaleTimeString('en-IN');
         const formattedAccount = challanData.accountNumber.replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3');
-        const challanNumber = this.generateChallanNumber();
+        const challanNumber = challanData.challanNumber || 'Simulation';
         
         return `
             <div class="challan-print">
                 <div class="challan-header">
                     <div class="challan-title">BANK CHALLAN RECEIPT</div>
-                    <div class="challan-subtitle">Official Bank Document</div>
+                    <div class="challan-subtitle">Academic Prototype · Simulated Transaction</div>
                     <div class="challan-subtitle">Challan No: ${challanNumber}</div>
                 </div>
                 
@@ -273,8 +273,7 @@ class ThermalPrinter {
                 
                 <div class="challan-footer">
                     <div>This is a computer-generated challan</div>
-                    <div>No signature required</div>
-                    <div>For queries: 1800-123-4567</div>
+                    <div>Demo receipt for academic evaluation only.</div>
                 </div>
                 
                 <div class="cut-line"></div>
@@ -488,19 +487,18 @@ class ThermalPrinter {
         return await this.printChallan(testData);
     }
     
-    // Download as PDF (alternative to printing)
-    downloadChallanPDF(challanData) {
+    // Legacy text export for the thermal printer simulation.
+    downloadChallanText(challanData) {
         try {
-            // Generate PDF content
-            const pdfContent = this.generatePDFContent(challanData);
+            const textContent = this.generateReceiptText(challanData);
             
             // Create blob and download
-            const blob = new Blob([pdfContent], { type: 'text/plain' });
+            const blob = new Blob([textContent], { type: 'text/plain' });
             const url = URL.createObjectURL(blob);
             
             const a = document.createElement('a');
             a.href = url;
-            a.download = `challan_${this.generateChallanNumber()}.txt`;
+            a.download = `challan_${challanData.challanNumber || 'simulation'}.txt`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -517,16 +515,16 @@ class ThermalPrinter {
         }
     }
     
-    generatePDFContent(challanData) {
+    generateReceiptText(challanData) {
         const date = new Date(challanData.timestamp);
         const formattedDate = date.toLocaleDateString('en-IN');
         const formattedTime = date.toLocaleTimeString('en-IN');
         const formattedAccount = challanData.accountNumber.replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3');
-        const challanNumber = this.generateChallanNumber();
+        const challanNumber = challanData.challanNumber || 'Simulation';
         
         return `
 BANK CHALLAN RECEIPT
-Official Bank Document
+Academic Prototype · Simulated Transaction
 Challan No: ${challanNumber}
 
 TRANSACTION DETAILS
@@ -546,67 +544,22 @@ TOTAL AMOUNT: ₹${parseInt(challanData.amount).toLocaleString('en-IN')}
 ${challanNumber}
 
 This is a computer-generated challan
-No signature required
-For queries: 1800-123-4567
+Demo receipt for academic evaluation only.
         `.trim();
     }
 }
 
-// Initialize printer
-window.thermalPrinter = new ThermalPrinter();
-
-// Global functions for HTML onclick handlers
+// Print the same server-backed receipt displayed in the preview.
 function printChallan() {
-    let challanData;
-    
-    // Use API response data if available, otherwise fall back to local data
-    if (window.challanApp && window.challanApp.lastApiResponse && window.challanApp.lastApiResponse.data) {
-        const apiData = window.challanApp.lastApiResponse.data;
-        const txn = apiData.transaction || {};
-        const acct = apiData.account || {};
-        
-        challanData = {
-            type: txn.type || window.challanApp.transactionData.type || 'deposit',
-            accountNumber: acct.account_number || window.challanApp.transactionData.accountNumber,
-            accountHolderName: acct.account_holder_name || window.challanApp.transactionData.accountHolderName,
-            amount: txn.amount || window.challanApp.transactionData.amount,
-            timestamp: apiData.generated_at || window.challanApp.transactionData.timestamp || new Date().toISOString(),
-            challanNumber: apiData.challan_number,
-            barcodeNumber: apiData.barcode_number,
-            transactionId: txn.transaction_id,
-        };
-    } else {
-        challanData = window.challanApp.transactionData;
-        challanData.timestamp = challanData.timestamp || new Date().toISOString();
+    const app = window.challanApp;
+    if (app?.currentScreen !== 'challan-screen' || !app.lastApiResponse?.data?.challan_number) {
+        return;
     }
-    
-    window.thermalPrinter.printChallan(challanData);
-}
-
-function downloadChallan() {
-    let challanData;
-    
-    if (window.challanApp && window.challanApp.lastApiResponse && window.challanApp.lastApiResponse.data) {
-        const apiData = window.challanApp.lastApiResponse.data;
-        const txn = apiData.transaction || {};
-        const acct = apiData.account || {};
-        
-        challanData = {
-            type: txn.type || window.challanApp.transactionData.type || 'deposit',
-            accountNumber: acct.account_number || window.challanApp.transactionData.accountNumber,
-            accountHolderName: acct.account_holder_name || window.challanApp.transactionData.accountHolderName,
-            amount: txn.amount || window.challanApp.transactionData.amount,
-            timestamp: apiData.generated_at || window.challanApp.transactionData.timestamp || new Date().toISOString(),
-            challanNumber: apiData.challan_number,
-            barcodeNumber: apiData.barcode_number,
-            transactionId: txn.transaction_id,
-        };
-    } else {
-        challanData = window.challanApp.transactionData;
-        challanData.timestamp = challanData.timestamp || new Date().toISOString();
+    if (typeof window.print !== 'function') {
+        app.showNotification('Printing is unavailable in this browser.', 'warning');
+        return;
     }
-    
-    window.thermalPrinter.downloadChallanPDF(challanData);
+    window.print();
 }
 
 // Make printer globally accessible

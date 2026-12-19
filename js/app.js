@@ -1,5 +1,11 @@
 // Bank Challan Machine - Main Application JavaScript
 
+function escapeChallanText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+}
+
 class ChallanApp {
     constructor() {
         this.currentScreen = 'welcome-screen';
@@ -26,14 +32,8 @@ class ChallanApp {
     }
     
     detectApiBaseUrl() {
-        // If served from Django (same origin), use relative paths
-        const currentOrigin = window.location.origin;
-        if (currentOrigin.includes('localhost') || currentOrigin.includes('127.0.0.1')) {
-            // Local development — use the Django dev server
-            return 'http://127.0.0.1:8000/api';
-        }
-        // Production: assume same origin (Django serves everything)
-        return `${currentOrigin}/api`;
+        // Only the standalone page needs to point to a separate Django server.
+        return document.body?.dataset.apiBaseUrl || '/api';
     }
     
     initializeApp() {
@@ -323,6 +323,7 @@ class ChallanApp {
         if (targetScreen) {
             targetScreen.classList.add('active');
             this.currentScreen = screenId;
+            window.scrollTo(0, 0);
             
             // Screen-specific initialization
             this.initializeScreen(screenId);
@@ -342,9 +343,6 @@ class ChallanApp {
                 break;
             case 'confirmation-screen':
                 this.populateConfirmationDetails();
-                break;
-            case 'challan-screen':
-                this.generateChallanContent();
                 break;
         }
     }
@@ -491,6 +489,9 @@ class ChallanApp {
     
     populateConfirmationDetails() {
         // Update confirmation screen with transaction details
+        const confirmCheckbox = document.getElementById('confirm-checkbox');
+        if (confirmCheckbox) confirmCheckbox.checked = false;
+
         const typeElement = document.getElementById('confirm-type');
         const accountElement = document.getElementById('confirm-account');
         const nameElement = document.getElementById('confirm-name');
@@ -538,108 +539,14 @@ class ChallanApp {
         await this.submitChallanToAPI();
     }
     
-    generateChallanContent() {
-        const challanDocument = document.getElementById('challan-document');
-        if (!challanDocument) return;
-        
-        const date = new Date(this.transactionData.timestamp);
-        const formattedDate = date.toLocaleDateString('en-IN');
-        const formattedTime = date.toLocaleTimeString('en-IN');
-        const formattedAccount = this.transactionData.accountNumber.replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3');
-        const challanNumber = this.generateChallanNumber();
-        
-        const challanHTML = `
-            <div class="challan-header">
-                <div class="bank-info">
-                    <h2>Bank Challan Receipt</h2>
-                    <p>Official Bank Document</p>
-                </div>
-                <div class="challan-number">
-                    <p>Challan No: ${challanNumber}</p>
-                </div>
-            </div>
-            
-            <div class="challan-details">
-                <div class="section">
-                    <h3>Transaction Details</h3>
-                    <div class="detail-grid">
-                        <div class="detail-item">
-                            <label>Transaction Type:</label>
-                            <span>${this.transactionData.type.charAt(0).toUpperCase() + this.transactionData.type.slice(1)}</span>
-                        </div>
-                        <div class="detail-item">
-                            <label>Date:</label>
-                            <span>${formattedDate}</span>
-                        </div>
-                        <div class="detail-item">
-                            <label>Time:</label>
-                            <span>${formattedTime}</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="section">
-                    <h3>Account Information</h3>
-                    <div class="detail-grid">
-                        <div class="detail-item">
-                            <label>Account Number:</label>
-                            <span>${formattedAccount}</span>
-                        </div>
-                        <div class="detail-item">
-                            <label>Account Holder:</label>
-                            <span>${this.transactionData.accountHolderName}</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="section amount-section">
-                    <h3>Amount Details</h3>
-                    <div class="amount-breakdown">
-                        <div class="amount-row">
-                            <label>Principal Amount:</label>
-                            <span>₹${parseInt(this.transactionData.amount).toLocaleString('en-IN')}</span>
-                        </div>
-                        <div class="amount-row">
-                            <label>Processing Fee:</label>
-                            <span>₹0.00</span>
-                        </div>
-                        <div class="amount-row total">
-                            <label>Total Amount:</label>
-                            <span>₹${parseInt(this.transactionData.amount).toLocaleString('en-IN')}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="challan-footer">
-                <div class="verification-info">
-                    <p>This is a computer-generated challan and is valid without signature.</p>
-                    <p>For any queries, please contact: 1800-123-4567</p>
-                </div>
-                <div class="barcode">
-                    <div class="barcode-lines"></div>
-                    <div class="barcode-number">${challanNumber}</div>
-                </div>
-            </div>
-        `;
-        
-        challanDocument.innerHTML = challanHTML;
-    }
-    
-    generateChallanNumber() {
-        const timestamp = Date.now();
-        const random = Math.floor(Math.random() * 10000);
-        return `CH${timestamp}${random}`;
-    }
-    
     // ==========================================
     // API Integration Methods
     // ==========================================
     
     showLoadingSpinner(message = 'Processing...') {
-        this.isLoading = true;
         // Remove any existing spinner
         this.hideLoadingSpinner();
+        this.isLoading = true;
         
         const overlay = document.createElement('div');
         overlay.id = 'loading-overlay';
@@ -723,7 +630,7 @@ class ChallanApp {
                         ? ` &bull; Balance: ₹${Number(customer.balance).toLocaleString('en-IN')}` 
                         : '';
                     badge.className = 'account-lookup-badge success';
-                    badge.innerHTML = `<span>✓</span> <span><strong>${customer.account_holder_name}</strong> (${typeDisplay}${balanceDisplay})</span>`;
+                    badge.innerHTML = `<span>✓</span> <span><strong>${escapeChallanText(customer.account_holder_name)}</strong> (${escapeChallanText(typeDisplay)}${balanceDisplay})</span>`;
                 }
                 
                 this.showNotification(`Account verified: ${customer.account_holder_name}`, 'success');
@@ -771,7 +678,6 @@ class ChallanApp {
             this.hideLoadingSpinner();
             
             if (result.success) {
-                this.lastApiResponse = result;
                 this.populateFromScanResult(result);
                 this.showNotification('Customer details found!', 'success');
                 this.speakText('Customer details found successfully.');
@@ -795,6 +701,7 @@ class ChallanApp {
      * Called when the user confirms the transaction.
      */
     async submitChallanToAPI() {
+        if (this.isLoading) return;
         this.showLoadingSpinner('Generating Challan...');
         
         const payload = {
@@ -817,13 +724,13 @@ class ChallanApp {
             const result = await response.json();
             this.hideLoadingSpinner();
             
-            if (response.ok && result.success) {
+            if (response.ok && result.success && result.data?.challan_number) {
                 this.lastApiResponse = result;
                 // Show challan screen with API-generated data
-                this.showScreen('challan-screen');
                 this.generateChallanContentFromApi(result.data);
+                this.showScreen('challan-screen');
                 this.showNotification('Challan generated successfully!', 'success');
-                this.speakText('Challan generated successfully. You can now print or download your challan.');
+                this.speakText('Challan generated successfully. You can now print or save your challan as a PDF.');
             } else {
                 this.showNotification(result.error || 'Failed to generate challan', 'error');
                 this.speakText('Failed to generate challan. ' + (result.error || ''));
@@ -843,15 +750,10 @@ class ChallanApp {
         const data = result.data;
         
         if (result.source === 'challan') {
-            // Came from a challan lookup
+            // Use the matched account, keeping the selected transaction type.
             const acct = data.account;
-            const txn = data.transaction;
-            
             this.transactionData.accountNumber = acct.account_number;
             this.transactionData.accountHolderName = acct.account_holder_name;
-            this.transactionData.amount = txn.amount;
-            this.transactionData.type = txn.type.toLowerCase();
-            this.transactionData.timestamp = data.generated_at;
             
             // Auto-fill form inputs
             this.fillAccountInputs(acct.account_number, acct.account_holder_name);
@@ -885,20 +787,23 @@ class ChallanApp {
         
         const txn = apiData.transaction || {};
         const acct = apiData.account || {};
-        const challanNumber = apiData.challan_number || this.generateChallanNumber();
+        const challanNumber = escapeChallanText(apiData.challan_number);
         const formattedAccount = (acct.account_number || this.transactionData.accountNumber)
             .replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3');
-        const amount = txn.amount || this.transactionData.amount;
+        const amount = Number(txn.amount ?? this.transactionData.amount).toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
         
         const challanHTML = `
             <div class="challan-header">
                 <div class="bank-info">
                     <h2>Bank Challan Receipt</h2>
-                    <p>Official Bank Document</p>
+                    <p>Academic Prototype · Simulated Transaction</p>
                 </div>
                 <div class="challan-number">
                     <p>Challan No: ${challanNumber}</p>
-                    <p class="barcode-ref">Barcode: ${apiData.barcode_number || challanNumber}</p>
+                    <p class="barcode-ref">Lookup reference: ${escapeChallanText(apiData.barcode_number || apiData.challan_number)}</p>
                 </div>
             </div>
             
@@ -908,19 +813,19 @@ class ChallanApp {
                     <div class="detail-grid">
                         <div class="detail-item">
                             <label>Transaction Type:</label>
-                            <span>${txn.type || (this.transactionData.type ? this.transactionData.type.charAt(0).toUpperCase() + this.transactionData.type.slice(1) : '-')}</span>
+                            <span>${escapeChallanText(txn.type || this.transactionData.type)}</span>
                         </div>
                         <div class="detail-item">
                             <label>Transaction ID:</label>
-                            <span>${txn.transaction_id || 'N/A'}</span>
+                            <span>${escapeChallanText(txn.transaction_id || 'N/A')}</span>
                         </div>
                         <div class="detail-item">
                             <label>Date:</label>
-                            <span>${txn.date || new Date().toLocaleDateString('en-IN')}</span>
+                            <span>${escapeChallanText(txn.date || '—')}</span>
                         </div>
                         <div class="detail-item">
                             <label>Time:</label>
-                            <span>${txn.time || new Date().toLocaleTimeString('en-IN')}</span>
+                            <span>${escapeChallanText(txn.time || '—')}</span>
                         </div>
                     </div>
                 </div>
@@ -930,11 +835,11 @@ class ChallanApp {
                     <div class="detail-grid">
                         <div class="detail-item">
                             <label>Account Number:</label>
-                            <span>${formattedAccount}</span>
+                            <span>${escapeChallanText(formattedAccount)}</span>
                         </div>
                         <div class="detail-item">
                             <label>Account Holder:</label>
-                            <span>${acct.account_holder_name || this.transactionData.accountHolderName}</span>
+                            <span>${escapeChallanText(acct.account_holder_name || this.transactionData.accountHolderName)}</span>
                         </div>
                     </div>
                 </div>
@@ -944,7 +849,7 @@ class ChallanApp {
                     <div class="amount-breakdown">
                         <div class="amount-row">
                             <label>Principal Amount:</label>
-                            <span>₹${parseInt(amount).toLocaleString('en-IN')}</span>
+                            <span>₹${amount}</span>
                         </div>
                         <div class="amount-row">
                             <label>Processing Fee:</label>
@@ -952,7 +857,7 @@ class ChallanApp {
                         </div>
                         <div class="amount-row total">
                             <label>Total Amount:</label>
-                            <span>₹${parseInt(amount).toLocaleString('en-IN')}</span>
+                            <span>₹${amount}</span>
                         </div>
                     </div>
                 </div>
@@ -960,12 +865,7 @@ class ChallanApp {
             
             <div class="challan-footer">
                 <div class="verification-info">
-                    <p>This is a computer-generated challan and is valid without signature.</p>
-                    <p>For any queries, please contact: 1800-123-4567</p>
-                </div>
-                <div class="barcode">
-                    <div class="barcode-lines"></div>
-                    <div class="barcode-number">${apiData.barcode_number || challanNumber}</div>
+                    <p>Demo receipt for academic evaluation only.</p>
                 </div>
             </div>
         `;
@@ -1230,15 +1130,18 @@ class ChallanApp {
     }
     
     showNotification(message, type = 'info') {
+        document.querySelector('.notification')?.remove();
         // Create notification element
         const notification = document.createElement('div');
         notification.className = `notification notification-${type} notification-slide-in`;
+        notification.setAttribute('role', type === 'error' ? 'alert' : 'status');
         notification.innerHTML = `
             <div class="notification-content">
-                <span class="notification-message">${message}</span>
-                <button class="notification-close" onclick="this.parentElement.parentElement.remove()">×</button>
+                <span class="notification-message"></span>
+                <button class="notification-close" type="button" aria-label="Dismiss notification" onclick="this.parentElement.parentElement.remove()">×</button>
             </div>
         `;
+        notification.querySelector('.notification-message').textContent = message;
         
         // Add to page
         document.body.appendChild(notification);

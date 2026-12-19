@@ -175,12 +175,17 @@ class UtilsTests(TestCase):
         self.assertTrue(validate_amount('100'))
         self.assertTrue(validate_amount('1000.50'))
         self.assertTrue(validate_amount('500000'))
+        self.assertTrue(validate_amount('0.01'))
+        self.assertTrue(validate_amount('1000000.00'))
     
     def test_validate_amount_invalid(self):
         self.assertFalse(validate_amount('0'))
         self.assertFalse(validate_amount('-100'))
         self.assertFalse(validate_amount('abc'))
         self.assertFalse(validate_amount('1000001'))  # Over limit
+        self.assertFalse(validate_amount('0.001'))  # Less than a paisa
+        self.assertFalse(validate_amount('NaN'))
+        self.assertFalse(validate_amount('Infinity'))
     
     def test_format_currency(self):
         self.assertEqual(format_currency(1000), '₹1,000.00')
@@ -286,6 +291,76 @@ class ViewTests(TestCase):
         )
         self.assertEqual(transaction_obj.amount, Decimal('1000.50'))
         self.assertTrue(Challan.objects.filter(transaction=transaction_obj).exists())
+
+    def test_funded_withdrawal_and_lookup_share_saved_receipt(self):
+        response = self.client.post(
+            '/api/challan/create/',
+            data={
+                'transaction_type': 'withdrawal',
+                'account_number': self.account.get_formatted_account_number(),
+                'account_holder_name': self.account.account_holder_name,
+                'amount': '125.25',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 201)
+        receipt = response.json()['data']
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.balance, Decimal('9874.75'))
+        saved_receipt = Challan.objects.get(challan_number=receipt['challan_number'])
+        self.assertEqual(saved_receipt.transaction.amount, Decimal('125.25'))
+        self.assertEqual(saved_receipt.transaction.status, 'completed')
+        self.assertEqual(saved_receipt.content, receipt['content'])
+        self.assertIn(f'Challan No: {saved_receipt.challan_number}', saved_receipt.content)
+        self.assertIn('Academic simulation. No money was moved.', saved_receipt.content)
+        local_time = timezone.localtime(saved_receipt.transaction.created_at)
+        self.assertEqual(receipt['transaction']['date'], local_time.strftime('%d-%m-%Y'))
+        self.assertIn(f"Time: {receipt['transaction']['time']}", saved_receipt.content)
+
+        lookup = self.client.get(f"/api/challan/scan/{receipt['barcode_number']}/")
+        self.assertEqual(lookup.status_code, 200)
+        lookup_data = lookup.json()
+        self.assertEqual(lookup_data['source'], 'challan')
+        self.assertEqual(lookup_data['data']['challan_number'], receipt['challan_number'])
+        self.assertEqual(lookup_data['data']['content'], receipt['content'])
+        self.assertEqual(lookup_data['data']['transaction'], receipt['transaction'])
+
+    def test_both_creation_endpoints_reject_bad_payloads_without_writing(self):
+        valid = {
+            'transaction_type': 'deposit',
+            'account_number': self.account.account_number,
+            'account_holder_name': self.account.account_holder_name,
+            'amount': '500.00',
+        }
+        invalid_bodies = [
+            '{',
+            '[]',
+            'null',
+            json.dumps({**valid, 'transaction_type': 'transfer'}),
+            json.dumps({**valid, 'account_number': 123456789012}),
+            json.dumps({**valid, 'account_holder_name': '   '}),
+            json.dumps({**valid, 'account_holder_name': 'A' * 101}),
+            json.dumps({**valid, 'account_type': 'unsupported'}),
+            json.dumps({**valid, 'description': []}),
+            json.dumps({**valid, 'session_id': 123}),
+            json.dumps({**valid, 'amount': True}),
+            json.dumps({**valid, 'amount': 'NaN'}),
+            json.dumps({**valid, 'amount': 500.001}),
+            json.dumps({**valid, 'amount': '1000000.01'}),
+        ]
+
+        for endpoint in ('/api/transaction/create/', '/api/challan/create/'):
+            for index, body in enumerate(invalid_bodies):
+                with self.subTest(endpoint=endpoint, case=index):
+                    response = self.client.post(endpoint, data=body, content_type='application/json')
+                    self.assertEqual(response.status_code, 400)
+                    self.assertFalse(response.json()['success'])
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.balance, Decimal('10000.00'))
+        self.assertEqual(Account.objects.count(), 1)
+        self.assertFalse(Transaction.objects.exists())
+        self.assertFalse(Challan.objects.exists())
 
     def test_insufficient_withdrawal_rolls_back_transaction_and_new_account(self):
         account_number = '999999999999'
@@ -395,6 +470,7 @@ class IntegrationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         challan_data = json.loads(response.content)
         challan_number = challan_data['data']['challan_number']
+        self.assertIn(f'Challan No: {challan_number}', challan_data['data']['content'])
         
         # 4. Print challan
         print_data = {'challan_number': challan_number}
@@ -418,6 +494,7 @@ class IntegrationTests(TestCase):
         self.assertEqual(transaction.status, 'completed')
         
         challan = Challan.objects.get(challan_number=challan_number)
+        self.assertEqual(challan.content, challan_data['data']['content'])
         self.assertTrue(challan.printed)
         self.assertEqual(challan.print_count, 1)
 

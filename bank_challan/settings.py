@@ -116,17 +116,11 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
-# Only include dirs that exist (safe for both local and Railway)
-_STATIC_DIRS = [
-    BASE_DIR / 'static',
-    BASE_DIR / 'css',
-    BASE_DIR / 'js',
-    BASE_DIR / 'assets',
-]
-STATICFILES_DIRS = [d for d in _STATIC_DIRS if d.exists()]
-
-# Whitenoise - CompressedStaticFilesStorage (no manifest, more reliable on Railway)
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
+STATICFILES_DIRS = [BASE_DIR / 'static']
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 
 # Media files
 MEDIA_URL = '/media/'
