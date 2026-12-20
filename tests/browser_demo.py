@@ -61,6 +61,7 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
                 page.emulate_media(media='screen')
 
                 page.get_by_role('button', name=re.compile('New Transaction')).click()
+                page.locator('.saved-challan-details > summary').click()
                 page.get_by_label('Saved challan number').fill(challan_number)
                 page.get_by_role('button', name='Find Saved Challan').click()
                 expect(page.locator('#challan-document')).to_be_visible()
@@ -90,6 +91,111 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
 
         self.assertEqual(Transaction.objects.count(), 1)
         self.assertEqual(Challan.objects.get().challan_number, challan_number)
+
+    def test_scan_decodes_saved_receipt_and_releases_camera(self):
+        with override_settings(DEBUG=True):
+            call_command('seed_demo_data', stdout=StringIO())
+
+        with sync_playwright() as playwright:
+            with playwright.chromium.launch(
+                channel=os.environ.get('DEMO_BROWSER_CHANNEL', 'chrome'),
+            ) as browser:
+                page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+                page.add_init_script("""
+                    localStorage.setItem('accessibility-voice', 'false');
+                    const frame = document.createElement('canvas');
+                    frame.width = 640;
+                    frame.height = 480;
+                    const context = frame.getContext('2d');
+                    const tracks = [];
+                    let receipt = null;
+
+                    function renderFrame() {
+                        context.fillStyle = '#fff';
+                        context.fillRect(0, 0, frame.width, frame.height);
+                        if (receipt) context.drawImage(receipt, 160, 80, 320, 320);
+                    }
+
+                    window.scannerTest = {
+                        tracks,
+                        async setReceipt(svg) {
+                            const image = new Image();
+                            const source = new XMLSerializer().serializeToString(svg);
+                            image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source);
+                            await image.decode();
+                            receipt = image;
+                        },
+                    };
+                    navigator.mediaDevices.getUserMedia = async () => {
+                        renderFrame();
+                        const stream = frame.captureStream(12);
+                        tracks.push(...stream.getVideoTracks());
+                        return stream;
+                    };
+                    setInterval(renderFrame, 80);
+                """)
+                page.goto(self.live_server_url, wait_until='domcontentloaded')
+                response = page.request.post(f'{self.live_server_url}/api/challan/create/', data={
+                    'account_number': '900000000001',
+                    'account_holder_name': 'Demo Savings',
+                    'transaction_type': 'deposit',
+                    'amount': '25.00',
+                })
+                self.assertEqual(response.status, 201)
+                receipt = response.json()['data']
+
+                page.locator('.saved-challan-details > summary').click()
+                page.get_by_label('Saved challan number').fill(receipt['challan_number'])
+                page.get_by_role('button', name='Find Saved Challan').click()
+                receipt_qr = page.locator('#challan-document .receipt-qr svg')
+                expect(receipt_qr).to_be_visible()
+                receipt_qr.evaluate('(svg) => window.scannerTest.setReceipt(svg)')
+
+                page.get_by_role('button', name=re.compile('New Transaction')).click()
+                page.get_by_role('button', name=re.compile('Withdrawal')).click()
+                account_screen = page.locator('#account-screen')
+                scanner = account_screen.locator('#scanner-section')
+                expect(scanner).to_be_hidden()
+                scan = account_screen.get_by_role('button', name='Scan', exact=True)
+                capture = scanner.get_by_role('button', name='Capture', exact=True)
+                scanner_status = scanner.locator('#scanner-status')
+
+                scan.click()
+                expect(scanner).to_be_visible()
+                expect(scanner_status).to_contain_text('press Capture')
+                expect(capture).to_be_enabled()
+                scanner.get_by_role('button', name='Cancel', exact=True).click()
+                expect(scanner).to_be_hidden()
+                page.wait_for_function("window.scannerTest.tracks[0]?.readyState === 'ended'")
+
+                scan.click()
+                expect(scanner_status).to_contain_text('press Capture')
+                account_screen.get_by_role('button', name=re.compile('Back')).click()
+                expect(scanner).to_be_hidden()
+                page.wait_for_function("window.scannerTest.tracks[1]?.readyState === 'ended'")
+
+                page.get_by_role('button', name=re.compile('Withdrawal')).click()
+                scan.click()
+                expect(scanner_status).to_contain_text('press Capture')
+                barcode = receipt['barcode_number']
+                with page.expect_response(
+                    lambda response: response.url.endswith(f'/api/challan/scan/{barcode}/')
+                    and response.status == 200,
+                ):
+                    capture.click()
+                expect(scanner).to_be_hidden()
+                expect(page.locator('#account-number')).to_have_value('900000000001')
+                expect(page.locator('#confirm-account-number')).to_have_value('900000000001')
+                expect(page.locator('#account-holder-name')).to_have_value('Demo Savings')
+                page.wait_for_function("window.scannerTest.tracks[2]?.readyState === 'ended'")
+
+                page.get_by_role('button', name='Continue to Amount').click()
+                page.get_by_role('button', name='₹100', exact=True).click()
+                page.get_by_role('button', name='Continue to Confirmation').click()
+                expect(page.locator('#confirm-type')).to_have_text('Withdrawal')
+
+        self.assertEqual(Transaction.objects.count(), 1)
+        self.assertEqual(Challan.objects.count(), 1)
 
     @override_settings(LOCAL_TRANSACTION_HISTORY=True)
     def test_local_history_refreshes_after_saved_deposit_and_withdrawal(self):

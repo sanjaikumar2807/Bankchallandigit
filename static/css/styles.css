@@ -158,10 +158,9 @@ body {
 }
 
 .demo-notice {
-    padding: var(--spacing-sm) var(--spacing-md);
-    background: #fff4d5;
-    color: #543a00;
-    text-align: center;
+    margin-top: var(--spacing-xs);
+    color: var(--primary-color);
+    font-size: var(--font-size-xs);
 }
 
 .history-link {
@@ -215,8 +214,26 @@ body {
     font-weight: 600;
 }
 
+.account-input-section .barcode-lookup-section {
+    margin-top: var(--spacing-md);
+}
+
+.saved-challan-details {
+    max-width: 32rem;
+    margin: var(--spacing-sm) auto 0;
+    font-size: var(--font-size-xs);
+}
+
+.saved-challan-details summary {
+    width: fit-content;
+    min-height: var(--touch-target-min);
+    margin-inline: auto;
+    padding-block: var(--spacing-xs);
+    cursor: pointer;
+}
+
 #saved-challan-lookup {
-    margin-top: var(--spacing-lg);
+    margin-top: var(--spacing-xs);
 }
 
 .barcode-lookup-row {
@@ -525,10 +542,12 @@ body.accessibility-reduced-motion *::after {
 
 .input-with-scan .large-input {
     flex: 1;
+    min-width: 0;
 }
 
 .scan-btn {
     display: flex;
+    flex-shrink: 0;
     flex-direction: column;
     align-items: center;
     padding: var(--spacing-md);
@@ -594,7 +613,7 @@ body.accessibility-reduced-motion *::after {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 200px;
+    width: min(200px, 85%);
     height: 200px;
     border: 3px solid var(--secondary-color);
     border-radius: var(--border-radius-md);
@@ -626,8 +645,16 @@ body.accessibility-reduced-motion *::after {
 
 .scanner-controls {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     gap: var(--spacing-md);
+}
+
+#scanner-status:not(:empty) {
+    margin-bottom: var(--spacing-sm);
+    text-align: center;
+    font-size: var(--font-size-xs);
+    overflow-wrap: anywhere;
 }
 
 .control-btn {

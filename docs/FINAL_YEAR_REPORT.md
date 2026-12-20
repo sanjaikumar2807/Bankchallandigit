@@ -69,7 +69,7 @@ erDiagram
     }
 ```
 
-An account can have multiple transactions. Each challan belongs to one transaction. A transaction may have no challan yet, and the database permits at most one challan per transaction. The barcode field stores a lookup reference in this demo. Session and system log models are auxiliary records.
+An account can have multiple transactions. Each challan belongs to one transaction. A transaction may have no challan yet, and the database permits at most one challan per transaction. The receipt QR code encodes the stored barcode reference. The account screen reads it through the browser camera and also supports manual lookup. Session and system log models are auxiliary records.
 
 ### Main workflow
 

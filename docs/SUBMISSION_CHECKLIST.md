@@ -41,4 +41,4 @@ Be ready to explain:
 
 ## After the prototype
 
-For a bank-facing pilot, plan staff sign-in and branch permissions, QR or device scanning, duplicate-request protection, reconciliation, backups and a security review. Actual money movement depends on an approved bank integration. These are product milestones beyond the local academic demonstration.
+For a bank-facing pilot, plan staff sign-in and branch permissions, dedicated scanner hardware, duplicate-request protection, reconciliation, backups and a security review. Actual money movement depends on an approved bank integration. These are product milestones beyond the local academic demonstration.

@@ -318,6 +318,8 @@ class ChallanApp {
     
     // Screen Management
     showScreen(screenId) {
+        if (screenId !== 'account-screen') window.stopScanner?.();
+
         // Hide all screens
         const screens = document.querySelectorAll('.screen');
         screens.forEach(screen => {
@@ -681,6 +683,7 @@ class ChallanApp {
         }
         
         const cleanBarcode = barcodeValue.trim().replace(/\s/g, '');
+        const session = this.transactionData;
         this.showLoadingSpinner('Looking up barcode...');
         
         try {
@@ -691,6 +694,7 @@ class ChallanApp {
             
             const result = await response.json();
             this.hideLoadingSpinner();
+            if (this.currentScreen !== 'account-screen' || this.transactionData !== session) return null;
             
             if (result.success) {
                 this.populateFromScanResult(result);
@@ -848,6 +852,7 @@ class ChallanApp {
         const txn = apiData.transaction || {};
         const acct = apiData.account || {};
         const challanNumber = escapeChallanText(apiData.challan_number);
+        const barcodeReference = apiData.barcode_number || apiData.challan_number;
         const formattedAccount = (acct.account_number || this.transactionData.accountNumber)
             .replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3');
         const amount = Number(txn.amount ?? this.transactionData.amount).toLocaleString('en-IN', {
@@ -863,7 +868,7 @@ class ChallanApp {
                 </div>
                 <div class="challan-number">
                     <p>Challan No: ${challanNumber}</p>
-                    <p class="barcode-ref">Lookup reference: ${escapeChallanText(apiData.barcode_number || apiData.challan_number)}</p>
+                    <p class="barcode-ref">Lookup reference: ${escapeChallanText(barcodeReference)}</p>
                 </div>
             </div>
             
@@ -924,6 +929,7 @@ class ChallanApp {
             </div>
             
             <div class="challan-footer">
+                <div class="receipt-qr" id="challan-qr"></div>
                 <div class="verification-info">
                     <p>Demo receipt for academic evaluation only.</p>
                 </div>
@@ -931,6 +937,18 @@ class ChallanApp {
         `;
         
         challanDocument.innerHTML = challanHTML;
+        const qrContainer = document.getElementById('challan-qr');
+        if (qrContainer && barcodeReference && window.ZXingBrowser?.BrowserQRCodeSvgWriter) {
+            try {
+                const qr = new window.ZXingBrowser.BrowserQRCodeSvgWriter().write(barcodeReference, 120, 120);
+                qr.setAttribute('role', 'img');
+                qr.setAttribute('aria-label', 'Challan lookup QR code');
+                qr.style.backgroundColor = 'white';
+                qrContainer.appendChild(qr);
+            } catch (error) {
+                console.warn('Could not render the receipt QR code.', error);
+            }
+        }
     }
     
     // Voice System

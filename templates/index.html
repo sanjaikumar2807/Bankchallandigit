@@ -104,10 +104,6 @@
             </div>
         </header>
 
-        <aside class="demo-notice">
-            <strong>Academic prototype.</strong> Use sample account details only. Transactions are simulated.
-        </aside>
-
         <!-- Main Content Area -->
         <main class="main-content">
             <!-- Welcome Screen -->
@@ -116,6 +112,7 @@
                     <div class="welcome-section">
                         <h2 class="screen-title">Welcome to Bank Challan Service</h2>
                         <p class="screen-subtitle">Please select a transaction type to begin</p>
+                        <p class="demo-notice">Use sample account details only. Transactions are simulated.</p>
                     </div>
                     
                     <div class="transaction-types">
@@ -150,14 +147,17 @@
                         {% endif %}
                     </div>
 
-                    <form id="saved-challan-lookup" class="barcode-lookup-section">
-                        <label for="saved-challan-reference">Saved challan number</label>
-                        <div class="barcode-lookup-row">
-                            <input type="text" id="saved-challan-reference" maxlength="20"
-                                   placeholder="Enter the number from your receipt" autocomplete="off" required>
-                            <button type="submit">Find Saved Challan</button>
-                        </div>
-                    </form>
+                    <details class="saved-challan-details">
+                        <summary>Saved Challan Lookup</summary>
+                        <form id="saved-challan-lookup" class="barcode-lookup-section">
+                            <label for="saved-challan-reference">Saved challan number</label>
+                            <div class="barcode-lookup-row">
+                                <input type="text" id="saved-challan-reference" maxlength="20"
+                                       placeholder="Enter the number from your receipt" autocomplete="off" required>
+                                <button type="submit">Find Saved Challan</button>
+                            </div>
+                        </form>
+                    </details>
                 </div>
             </div>
 
@@ -171,15 +171,21 @@
                     
                     <div class="account-input-section">
                         <div class="input-group">
-                            <label class="input-label" for="account-number">Sample Account Number</label>
-                            <input type="text"
-                                   id="account-number"
-                                   class="large-input"
-                                   inputmode="numeric"
-                                   autocomplete="off"
-                                   placeholder="Enter 12-digit sample account number"
-                                   maxlength="12"
-                                   pattern="[0-9]{12}">
+                            <label class="input-label" for="account-number">Account Number</label>
+                            <div class="input-with-scan">
+                                <input type="text"
+                                       id="account-number"
+                                       class="large-input"
+                                       inputmode="numeric"
+                                       autocomplete="off"
+                                       placeholder="Enter 12-digit account number"
+                                       maxlength="12"
+                                       pattern="[0-9]{12}">
+                                <button class="scan-btn" type="button" onclick="startBarcodeScanner()" aria-controls="scanner-section">
+                                    <span class="scan-icon" aria-hidden="true">📷</span>
+                                    <span class="scan-text">Scan</span>
+                                </button>
+                            </div>
                             <div id="account-lookup-badge" class="account-lookup-badge" style="display: none;"></div>
                         </div>
                         
@@ -194,7 +200,7 @@
                         </div>
                         
                         <div class="input-group">
-                            <label class="input-label" for="account-holder-name">Sample Account Holder Name</label>
+                            <label class="input-label" for="account-holder-name">Account Holder Name</label>
                             <input type="text" 
                                    id="account-holder-name" 
                                    class="large-input" 
@@ -202,11 +208,25 @@
                         </div>
                         
                         
+                        <div class="scanner-section" id="scanner-section" hidden>
+                            <div class="scanner-container">
+                                <video id="scanner-video" muted autoplay playsinline aria-label="Camera preview"></video>
+                                <div class="scanner-overlay" aria-hidden="true">
+                                    <div class="scan-frame"></div>
+                                </div>
+                            </div>
+                            <p id="scanner-status" role="status"></p>
+                            <div class="scanner-controls">
+                                <button class="control-btn" type="button" onclick="stopScanner()">Cancel</button>
+                                <button class="control-btn primary" type="button" onclick="captureScan()">Capture</button>
+                            </div>
+                        </div>
+
                         <div class="barcode-lookup-section">
-                            <label for="manual-barcode-input">Look up by sample account number or challan reference</label>
+                            <label for="manual-barcode-input">🔍 Or enter a barcode / account number to look up:</label>
                             <div class="barcode-lookup-row">
                                 <input type="text" id="manual-barcode-input"
-                                       placeholder="Enter account or challan reference"
+                                       placeholder="Enter barcode or 12-digit account number"
                                        maxlength="30">
                                 <button type="button" onclick="manualBarcodeLookup()">Look up</button>
                             </div>
@@ -432,7 +452,7 @@
                         <h4>How to Use</h4>
                         <ol>
                             <li>Select Deposit or Withdrawal.</li>
-                            <li>Enter a sample account number or use a challan reference to look up account details.</li>
+                            <li>Enter a sample account number or select Scan to look up a barcode.</li>
                             <li>Enter an amount using the keypad, text field, or voice when supported.</li>
                             <li>Confirm details and generate challan</li>
                             <li>Print the challan for your records</li>
@@ -480,6 +500,7 @@
     </div>
 
     <!-- Scripts -->
+    <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
     <script src="{% static 'js/app.js' %}"></script>
     <script src="{% static 'js/scanner.js' %}"></script>
     <script src="{% static 'js/voice.js' %}"></script>
