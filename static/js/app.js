@@ -94,6 +94,15 @@ class ChallanApp {
         document.querySelectorAll('[data-input-method]').forEach(button => {
             button.addEventListener('click', () => this.setInputMethod(button.dataset.inputMethod));
         });
+
+        const savedChallanLookup = document.getElementById('saved-challan-lookup');
+        if (savedChallanLookup) {
+            savedChallanLookup.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const reference = document.getElementById('saved-challan-reference').value;
+                this.findSavedChallan(reference);
+            });
+        }
     }
     
     handleKeyPress(event) {
@@ -696,6 +705,54 @@ class ChallanApp {
         }
     }
     
+    async findSavedChallan(reference) {
+        if (this.isLoading || this.currentScreen !== 'welcome-screen') return;
+        const challanNumber = reference.trim();
+        if (!/^CH[A-Z0-9-]{1,18}$/i.test(challanNumber)) {
+            this.showNotification('Enter the challan number shown on your receipt.', 'warning');
+            return;
+        }
+
+        const session = this.transactionData;
+        this.showLoadingSpinner('Finding saved challan...');
+        try {
+            const response = await fetch(
+                `${this.API_BASE_URL}/challan/scan/${encodeURIComponent(challanNumber)}/`,
+                { headers: { 'Accept': 'application/json' } }
+            );
+            if (this.currentScreen !== 'welcome-screen' || this.transactionData !== session) return;
+
+            if (response.status === 404) {
+                this.showNotification('Saved challan not found. Check the number on your receipt.', 'warning');
+                return;
+            }
+            if (!response.ok) throw new Error('Challan lookup failed.');
+
+            const result = await response.json();
+            if (this.currentScreen !== 'welcome-screen' || this.transactionData !== session) return;
+
+            if (!result.success || result.source !== 'challan' || result.data?.challan_number !== challanNumber) {
+                this.showNotification('Saved challan not found. Check the number on your receipt.', 'warning');
+                return;
+            }
+
+            this.showSavedReceipt(result);
+            this.showNotification('Saved challan found.', 'success');
+        } catch (error) {
+            if (this.currentScreen === 'welcome-screen' && this.transactionData === session) {
+                this.showNotification('Could not look up the challan. Please try again.', 'error');
+            }
+        } finally {
+            this.hideLoadingSpinner();
+        }
+    }
+
+    showSavedReceipt(result) {
+        this.generateChallanContentFromApi(result.data);
+        this.lastApiResponse = result;
+        this.showScreen('challan-screen');
+    }
+
     /**
      * Create challan via API: POST /api/challan/create/
      * Called when the user confirms the transaction.
@@ -725,10 +782,7 @@ class ChallanApp {
             this.hideLoadingSpinner();
             
             if (response.ok && result.success && result.data?.challan_number) {
-                this.lastApiResponse = result;
-                // Show challan screen with API-generated data
-                this.generateChallanContentFromApi(result.data);
-                this.showScreen('challan-screen');
+                this.showSavedReceipt(result);
                 this.showNotification('Challan generated successfully!', 'success');
                 this.speakText('Challan generated successfully. You can now print or save your challan as a PDF.');
             } else {
@@ -1121,6 +1175,10 @@ class ChallanApp {
     
     // Utility Functions
     goBack() {
+        if (this.currentScreen === 'challan-screen' && this.lastApiResponse?.source === 'challan') {
+            this.restartSession();
+            return;
+        }
         const screenFlow = ['welcome-screen', 'account-screen', 'amount-screen', 'confirmation-screen', 'challan-screen'];
         const currentIndex = screenFlow.indexOf(this.currentScreen);
         

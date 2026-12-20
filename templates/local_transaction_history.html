@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Transaction History | Bank Challan Machine</title>
+    <link rel="stylesheet" href="{% static 'css/transaction-history.css' %}">
+    <script src="{% static 'js/transaction-history.js' %}" defer></script>
+</head>
+<body>
+    <main class="history-page">
+        <a class="back-link" href="{% url 'home' %}">← Back to website</a>
+        <header class="history-header">
+            <div>
+                <h1>Transaction History</h1>
+                <p>Latest {{ history_limit }} saved demo challans. Time is shown in IST.</p>
+            </div>
+            <a class="refresh-button" id="history-refresh" href="{% url 'local_transaction_history' %}">Refresh</a>
+        </header>
+
+        <p id="history-sync-status" class="history-sync" role="status">Refreshes automatically every 3 seconds.</p>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Saved transaction details">
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Date and time</th>
+                        <th scope="col">Type</th>
+                        <th scope="col" class="amount">Amount</th>
+                        <th scope="col">Demo account</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Challan No.</th>
+                        <th scope="col">Transaction ID</th>
+                    </tr>
+                </thead>
+                <tbody id="history-rows" data-source="{% url 'local_transaction_history_rows' %}">
+                    {% include 'local_transaction_history_rows.html' %}
+                </tbody>
+            </table>
+        </div>
+        <p class="history-note">A challan appears here after the transaction is saved. Rejected withdrawals do not create challans.</p>
+    </main>
+</body>
+</html>

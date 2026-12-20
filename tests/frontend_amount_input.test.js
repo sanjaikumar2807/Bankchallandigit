@@ -173,4 +173,77 @@ for (const relativeScriptPath of ['js/app.js', 'static/js/app.js']) {
         context.printChallan();
         assert.equal(printCount, 1);
     });
+
+    test(`${relativeScriptPath} reopens a saved challan from the homepage without submitting anything`, async () => {
+        const preview = { innerHTML: '' };
+        const result = {
+            success: true,
+            source: 'challan',
+            data: {
+                challan_number: 'CH-DEMO-001',
+                account: { account_number: '900000000001', account_holder_name: 'Demo Savings' },
+                transaction: { type: 'Deposit', amount: 500, transaction_id: 'TXN-DEMO-001' }
+            }
+        };
+        const app = Object.create(loadChallanApp(scriptPath, {
+            elements: { 'challan-document': preview },
+            async fetch(url, options) {
+                assert.equal(url, '/api/challan/scan/CH-DEMO-001/');
+                assert.equal(options.method ?? 'GET', 'GET');
+                return { ok: true, json: async () => result };
+            }
+        }).prototype);
+        app.API_BASE_URL = '/api';
+        app.transactionData = {};
+        app.currentScreen = 'welcome-screen';
+        app.showLoadingSpinner = () => {};
+        app.hideLoadingSpinner = () => {};
+        app.showNotification = () => {};
+        app.showScreen = (screen) => { app.currentScreen = screen; };
+
+        await app.findSavedChallan('  CH-DEMO-001  ');
+
+        assert.equal(app.currentScreen, 'challan-screen');
+        assert.equal(app.lastApiResponse, result);
+        assert.match(preview.innerHTML, /Challan No: CH-DEMO-001/);
+        assert.match(preview.innerHTML, /500\.00/);
+    });
+
+    test(`${relativeScriptPath} requires the exact challan reference to display a saved receipt`, async () => {
+        let requested = 0;
+        let serverResponse;
+        const app = Object.create(loadChallanApp(scriptPath, {
+            async fetch() {
+                requested++;
+                return serverResponse;
+            }
+        }).prototype);
+        app.currentScreen = 'welcome-screen';
+        app.transactionData = {};
+        app.showLoadingSpinner = () => {};
+        app.hideLoadingSpinner = () => {};
+        app.showSavedReceipt = () => { throw new Error('No receipt should be shown'); };
+        let message;
+        app.showNotification = (text) => { message = text; };
+
+        await app.findSavedChallan('900000000001');
+        assert.equal(requested, 0);
+        assert.match(message, /number shown on your receipt/);
+
+        serverResponse = { ok: false, status: 404 };
+        await app.findSavedChallan('CH-DEMO-001');
+        assert.match(message, /Saved challan not found/);
+
+        serverResponse = { ok: true, json: async () => ({ success: true, source: 'account' }) };
+        await app.findSavedChallan('CH-DEMO-001');
+        assert.match(message, /Saved challan not found/);
+
+        serverResponse = {
+            ok: true,
+            json: async () => ({ success: true, source: 'challan', data: { challan_number: 'CH-DEMO-002' } })
+        };
+        await app.findSavedChallan('CH-DEMO-001');
+        assert.match(message, /Saved challan not found/);
+        assert.equal(app.currentScreen, 'welcome-screen');
+    });
 }

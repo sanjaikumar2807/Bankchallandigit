@@ -145,7 +145,19 @@
                             <span class="icon">♿</span>
                             <span class="text" data-i18n="accessibility">Accessibility</span>
                         </button>
+                        {% if show_local_transaction_history %}
+                        <a class="quick-action-btn history-link" href="{% url 'local_transaction_history' %}">Transaction History</a>
+                        {% endif %}
                     </div>
+
+                    <form id="saved-challan-lookup" class="barcode-lookup-section">
+                        <label for="saved-challan-reference">Saved challan number</label>
+                        <div class="barcode-lookup-row">
+                            <input type="text" id="saved-challan-reference" maxlength="20"
+                                   placeholder="Enter the number from your receipt" autocomplete="off" required>
+                            <button type="submit">Find Saved Challan</button>
+                        </div>
+                    </form>
                 </div>
             </div>
 
@@ -384,6 +396,9 @@
                                 <span>🔄</span>
                                 <span>New Transaction</span>
                             </button>
+                            {% if show_local_transaction_history %}
+                            <a class="action-btn secondary large history-link" href="{% url 'local_transaction_history' %}">Transaction History</a>
+                            {% endif %}
                         </div>
                         <p class="print-instructions">For a PDF copy, choose “Save as PDF” in your browser’s print dialog.</p>
                     </div>

@@ -8,12 +8,15 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from django.views.generic import TemplateView
+
+from challan import local_history
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('challan.urls')),
-    path('', TemplateView.as_view(template_name='index.html'), name='home'),
+    path('local/transactions/', local_history.transaction_history, name='local_transaction_history'),
+    path('local/transactions/rows/', local_history.transaction_history_rows, name='local_transaction_history_rows'),
+    path('', local_history.HomeView.as_view(), name='home'),
 ]
 
 # Serve static files during development

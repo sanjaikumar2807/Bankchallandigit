@@ -211,6 +211,10 @@ body {
     font-weight: 600;
 }
 
+#saved-challan-lookup {
+    margin-top: var(--spacing-lg);
+}
+
 .barcode-lookup-row {
     display: flex;
     flex-wrap: wrap;

@@ -164,6 +164,10 @@ body {
     text-align: center;
 }
 
+.history-link {
+    text-decoration: none;
+}
+
 .notification {
     position: fixed;
     bottom: 1rem;
@@ -209,6 +213,10 @@ body {
     display: block;
     margin-bottom: var(--spacing-sm);
     font-weight: 600;
+}
+
+#saved-challan-lookup {
+    margin-top: var(--spacing-lg);
 }
 
 .barcode-lookup-row {

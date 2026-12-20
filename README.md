@@ -7,7 +7,22 @@ A Python full-stack academic prototype for preparing deposit and withdrawal chal
 
 ## Run locally
 
-From the project directory, use Python 3.11 or newer. On Windows PowerShell:
+### Windows prototype with PostgreSQL
+
+With PostgreSQL running on the laptop, install the Python requirements once from the project directory:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Double-click `Start-Local-Website.cmd`. Enter the password for the `challan_app` database user if prompted. The launcher verifies `bank_challan` at `127.0.0.1:5432`, applies pending migrations, and creates missing sample accounts. Existing accounts and balances are preserved. Open [the prototype](http://127.0.0.1:8000/) and keep the launcher window open while using it. The password is kept out of project files.
+
+Choose **Transaction History** on the home page or receipt to see the latest saved time, type, amount, status and references. An open history page checks for new records every three seconds. **Find Saved Challan** reopens a particular receipt. In pgAdmin, use the [history query](docs/PGADMIN_TRANSACTION_HISTORY.sql) in the Query Tool for `bank_challan` and rerun it with F5 to refresh. The history page is available only through the laptop launcher on loopback.
+
+### SQLite development and automated testing
+
+Use Python 3.11 or newer. For the SQLite version, leave `DATABASE_URL` unset. From Windows PowerShell:
 
 ```powershell
 py -m venv .venv
@@ -17,7 +32,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
-Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Django serves both the interface and API from this address. SQLite is the default database and needs no separate server. For a local submission demo, leave `DATABASE_URL` unset and use synthetic data only. The seed command preserves existing demo account balances when run again.
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). SQLite is the default database and needs no separate server. Use synthetic data for both database setups.
 
 On macOS or Linux, create a virtual environment with `python3 -m venv .venv` and use `.venv/bin/python` in the commands above.
 
@@ -37,7 +52,7 @@ The browser sends JSON requests to Django, which validates the input and uses th
 
 ## Automated checks
 
-Run these from the project directory with the virtual environment active, or substitute its Python executable from the setup commands. Use a current Node.js version for the JavaScript tests.
+Run these from a separate terminal without `DATABASE_URL`, so automated database tests use isolated SQLite. Activate the virtual environment or substitute its Python executable from the setup commands. Use a current Node.js version for the JavaScript tests.
 
 ```powershell
 python manage.py check

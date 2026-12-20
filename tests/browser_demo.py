@@ -61,6 +61,13 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
                 page.emulate_media(media='screen')
 
                 page.get_by_role('button', name=re.compile('New Transaction')).click()
+                page.get_by_label('Saved challan number').fill(challan_number)
+                page.get_by_role('button', name='Find Saved Challan').click()
+                expect(page.locator('#challan-document')).to_be_visible()
+                expect(page.locator('#challan-document')).to_contain_text(challan_number)
+                self.capture(page, '05-saved-receipt-lookup')
+
+                page.get_by_role('button', name=re.compile('New Transaction')).click()
                 page.get_by_role('button', name=re.compile('Withdrawal')).click()
                 page.locator('#manual-barcode-input').fill(challan_number)
                 page.get_by_role('button', name='Look up').click()
@@ -83,6 +90,47 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
 
         self.assertEqual(Transaction.objects.count(), 1)
         self.assertEqual(Challan.objects.get().challan_number, challan_number)
+
+    @override_settings(LOCAL_TRANSACTION_HISTORY=True)
+    def test_local_history_refreshes_after_saved_deposit_and_withdrawal(self):
+        with sync_playwright() as playwright:
+            with playwright.chromium.launch(
+                channel=os.environ.get('DEMO_BROWSER_CHANNEL', 'chrome'),
+            ) as browser:
+                page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+                page.goto(f'{self.live_server_url}/local/transactions/')
+                expect(page.get_by_role('heading', name='Transaction History')).to_be_visible()
+                expect(page.get_by_text('No saved challans yet.', exact=False)).to_be_visible()
+                page.evaluate('window.historyTestMarker = true')
+
+                create_url = f'{self.live_server_url}/api/challan/create/'
+                account = {'account_number': '900000000010', 'account_holder_name': 'History Demo'}
+                saved = []
+                for kind, amount in (('Deposit', '25.00'), ('Withdrawal', '10.00')):
+                    response = page.request.post(create_url, data={
+                        **account, 'transaction_type': kind.lower(), 'amount': amount,
+                    })
+                    self.assertEqual(response.status, 201)
+                    saved.append((kind, amount, response.json()['data']))
+
+                rejected = page.request.post(create_url, data={
+                    **account, 'transaction_type': 'withdrawal', 'amount': '16.00',
+                })
+                self.assertEqual(rejected.status, 400)
+                self.assertEqual(rejected.json()['error'], 'Insufficient balance')
+
+                rows = page.locator('[data-history-row]')
+                expect(rows).to_have_count(2, timeout=8000)
+                self.assertTrue(page.evaluate('window.historyTestMarker'))
+                for index, (kind, amount, data) in enumerate(reversed(saved)):
+                    row = rows.nth(index)
+                    expect(row.locator('time')).to_have_text(re.compile(r'\d{2}:\d{2}:\d{2}'))
+                    for detail in (kind, f'₹{amount}', 'Completed', data['challan_number'], data['transaction_id']):
+                        expect(row.get_by_role('cell', name=detail, exact=True)).to_be_visible()
+                self.capture(page, '06-transaction-history')
+
+        self.assertEqual(Transaction.objects.count(), 2)
+        self.assertEqual(Challan.objects.count(), 2)
 
     @staticmethod
     def capture(page, name):

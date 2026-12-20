@@ -1,0 +1,14 @@
+{% load tz %}
+{% for transaction in transactions %}
+<tr data-history-row>
+    <td><time datetime="{{ transaction.created_at|localtime|date:'c' }}">{{ transaction.created_at|localtime|date:'d M Y, H:i:s' }}</time></td>
+    <td><span class="type-pill type-{{ transaction.transaction_type }}">{{ transaction.get_transaction_type_display }}</span></td>
+    <td class="amount">₹{{ transaction.amount|floatformat:2 }}</td>
+    <td><span>{{ transaction.account.account_holder_name }}</span><small>•••• {{ transaction.account.account_number|slice:'-4:' }}</small></td>
+    <td>{{ transaction.get_status_display }}</td>
+    <td><code>{{ transaction.challan.challan_number }}</code></td>
+    <td><code>{{ transaction.transaction_id }}</code></td>
+</tr>
+{% empty %}
+<tr><td class="empty-state" colspan="7">No saved challans yet. Generate a demo challan to see it here.</td></tr>
+{% endfor %}

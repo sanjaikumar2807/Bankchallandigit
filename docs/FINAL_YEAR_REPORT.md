@@ -10,7 +10,7 @@ Final-year project report draft
 
 ## Abstract
 
-Preparing a paper bank challan requires customers to copy account details and enter the transaction amount by hand. This project implements a browser-based kiosk prototype that guides users through deposit and withdrawal forms. It lets a user look up a synthetic account, enter the amount, verify the details on a confirmation screen, and view a printable challan. Django implements the server-side validation and data persistence. HTML, CSS and JavaScript provide the front end, with SQLite for the local demonstration. The prototype demonstrates the workflow and error handling using synthetic data.
+Preparing a paper bank challan requires customers to copy account details and enter the transaction amount by hand. This project implements a browser-based kiosk prototype that guides users through deposit and withdrawal forms. It lets a user look up a synthetic account, enter the amount, verify the details on a confirmation screen, and view a printable challan. Django validates and saves the data to PostgreSQL on the demonstration laptop. HTML, CSS and JavaScript provide the front end. The prototype demonstrates the workflow and error handling using synthetic data.
 
 ## Problem and objectives
 
@@ -21,14 +21,14 @@ Preparing a paper bank challan requires customers to copy account details and en
 
 ## Design and implementation
 
-The system uses a Django-served interface and JSON API. Django models and migrations define the database. The browser uses the same service for the interface and API. For the local demo, both run on a single machine with SQLite.
+The system uses a Django-served interface and JSON API. Django models and migrations define the database. The browser uses the same service for the interface and API. The local prototype runs Django and the `bank_challan` PostgreSQL database on the demonstration laptop. The automated suite uses an isolated SQLite database.
 
 ```mermaid
 flowchart LR
     U[User enters and reviews details] --> UI[Django template and JavaScript]
     UI --> API[Django URL routing and views]
     API --> ORM[Django models and ORM]
-    ORM --> DB[(SQLite demo database)]
+    ORM --> DB[(Local PostgreSQL database)]
     API --> R[Challan reference and receipt preview]
     R --> P[Browser print dialog]
 ```
@@ -38,7 +38,8 @@ flowchart LR
 | Account lookup | Validates account number format and retrieves matching synthetic account information. Manual reference lookup can retrieve an account or challan. |
 | Transaction form | Selects deposit or withdrawal, captures the amount, and displays the transaction details before confirmation. |
 | Challan creation | Validates the request and saves the transaction, simulated account balance change, and generated challan in a database transaction. If balance is insufficient, the withdrawal is rejected. |
-| Receipt and printing | Displays server-generated receipt data and opens the browser print dialog. |
+| Receipt and printing | Displays server-generated receipt data, reopens a saved receipt by its challan number, and opens the browser print dialog. |
+| Local transaction history | Lists saved demo transactions with IST time, type, amount, status, masked account and receipt references. The laptop-only view refreshes from the database every three seconds. |
 | Accessibility controls | Provides settings such as larger text, high contrast, reduced motion and voice guidance. Speech recognition availability depends on the browser. |
 | Administration and diagnostics | Django admin exposes model records to authorized staff users. The application includes system status and log records for troubleshooting. |
 
@@ -76,7 +77,7 @@ An account can have multiple transactions. Each challan belongs to one transacti
 2. The user enters the account details. A matching demo account can populate fields automatically.
 3. The user enters an amount and checks the summary.
 4. Once confirmed, the browser submits a POST request to `/api/challan/create/`.
-5. On success, Django returns the challan reference and transaction information. The UI shows the preview and print option. On rejection, it shows feedback and leaves the user on the confirmation step.
+5. Django commits the transaction and challan before returning success. The UI shows the preview and print option. The saved record is available in the local transaction history. On rejection, the UI shows feedback and leaves the user on the confirmation step.
 
 ## Testing and results
 
@@ -88,16 +89,18 @@ The project includes Django tests for server-side behavior, Node.js regression t
 | Deposit into an existing demo account | Django tests and browser demo | The simulated balance increases and the generated challan has a reference. |
 | Attempt a withdrawal above the balance | Django tests and browser demo | The request is rejected without saving a withdrawal or challan. |
 | Start a new transaction | JavaScript regression and browser demo | The previous receipt state and confirmation checkbox are cleared. |
+| Reopen a saved challan from the home page | JavaScript regression and browser demo | The preview shows the same saved reference and amount. Looking it up leaves the transaction count unchanged. |
+| Read the history immediately after saving | Django integration test | A successful deposit or funded withdrawal appears on the next request, with the stored amount and reference. A rejected withdrawal leaves the history unchanged. |
 | Lose connection during challan submission | JavaScript regression | The UI reports that creation could not be verified and shows no receipt for the failed response. |
 | Load the app and validate invalid inputs | HTTP smoke tests | The homepage and assets load, the status API responds, and invalid requests are rejected. |
 | Open print preview | Browser demo | The browser opens a print dialog for the generated challan. |
 
 Verified locally for the submission draft with Python 3.14.2 and Django 5.2.20:
 
-- Django: 38 tests passed. System checks, migration consistency and static-file collection passed.
-- JavaScript: 10 regression tests passed.
-- HTTP: 4 smoke tests passed against `http://127.0.0.1:8012/` on a freshly migrated and seeded SQLite database.
-- The Chrome rehearsal passed. It checked the ₹500 text-entry deposit, server receipt reference, print control and print layout, manual reference lookup, and rejection of a withdrawal above the balance. The test intercepted the print dialog, so saving a file or printing on paper remains a manual check. Four screenshots show the key screens.
+- Django: 50 tests passed. System checks and migration consistency passed.
+- JavaScript: 14 regression tests passed.
+- HTTP: In an earlier local run, all four smoke checks passed, and a sample challan saved to laptop PostgreSQL was retrieved by its reference.
+- Both isolated Chrome tests passed. They covered ₹500 text entry, receipt generation, the print control and print layout, reopening the same saved challan, rejecting a withdrawal above the balance, and automatically showing a saved deposit and withdrawal in an already-open history page. The test intercepted the print dialog. Saving a file or printing on paper is part of the manual rehearsal. Six screenshots show the key screens.
 
 ## Limitations and future work
 
