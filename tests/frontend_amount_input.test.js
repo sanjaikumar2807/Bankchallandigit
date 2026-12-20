@@ -48,33 +48,52 @@ for (const relativeScriptPath of ['js/app.js', 'static/js/app.js']) {
                 if (eventName === 'input') inputHandler = handler;
             }
         };
+        const amountDisplay = { textContent: '' };
+        const confirmedAmount = { textContent: '' };
         const ChallanApp = loadChallanApp(scriptPath, {
-            elements: { 'amount-text-input': amountInput }
+            elements: {
+                'amount-text-input': amountInput,
+                'text-input': { classList: { contains: (className) => className === 'active' } },
+                'amount-display': amountDisplay,
+                'confirm-amount': confirmedAmount
+            }
         });
         const app = Object.create(ChallanApp.prototype);
         app.transactionData = { amount: 0 };
-        let displayedAmount;
-        app.updateAmountDisplay = (amount) => {
-            displayedAmount = amount;
-        };
         let activeScreen = 'amount-screen';
         app.showScreen = (screen) => { activeScreen = screen; };
         app.speakText = () => {};
+        app.shakeElement = () => {};
+        app.showNotification = () => {};
 
         app.setupAmountInput();
         assert.equal(typeof inputHandler, 'function');
 
-        amountInput.value = '12x3';
+        amountInput.value = '101.';
         inputHandler({ target: amountInput });
-        assert.equal(amountInput.value, '123');
-        assert.equal(app.transactionData.amount, 123);
-        assert.equal(displayedAmount, '123');
+        assert.equal(amountInput.value, '101.');
+        assert.equal(app.transactionData.amount, 101);
+
+        amountInput.value = '101.20';
+        inputHandler({ target: amountInput });
+        assert.equal(amountInput.value, '101.20');
+        assert.equal(app.transactionData.amount, 101.2);
+        assert.equal(amountDisplay.textContent, '101.2');
         app.proceedToConfirmation();
         assert.equal(activeScreen, 'confirmation-screen');
+        app.populateConfirmationDetails();
+        assert.equal(confirmedAmount.textContent, '₹101.20');
+        app.addDigit('5');
+        assert.equal(app.transactionData.amount, 101.2);
 
-        amountInput.value = '';
-        inputHandler({ target: amountInput });
-        assert.equal(app.transactionData.amount, 0);
+        for (const invalidAmount of ['101.234', '101..20', '12x3', '-101.25', '']) {
+            activeScreen = 'amount-screen';
+            amountInput.value = invalidAmount;
+            inputHandler({ target: amountInput });
+            assert.equal(app.transactionData.amount, 0);
+            app.proceedToConfirmation();
+            assert.equal(activeScreen, 'amount-screen');
+        }
     });
 
     test(`${relativeScriptPath} clears the prior receipt and confirmation on restart`, () => {

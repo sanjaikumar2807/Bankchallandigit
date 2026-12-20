@@ -51,8 +51,8 @@ class LiveWebsiteSmokeTests(unittest.TestCase):
         status, body, _ = request("/static/js/app.js")
         self.assertEqual(status, 200)
         self.assertTrue(
-            b"this.transactionData.amount = Number(value) || 0;" in body,
-            "The deployed frontend is missing the text-amount state fix.",
+            b"this.updateAmountDisplay(this.transactionData.amount, false);" in body,
+            "The deployed frontend is missing the decimal text-amount fix.",
         )
 
     def test_system_status_is_healthy(self):

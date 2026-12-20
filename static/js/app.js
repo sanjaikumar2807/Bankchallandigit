@@ -192,13 +192,10 @@ class ChallanApp {
         const amountTextInput = document.getElementById('amount-text-input');
         if (amountTextInput) {
             amountTextInput.addEventListener('input', (e) => {
-                // Only allow numbers
-                const value = e.target.value.replace(/[^0-9]/g, '');
-                e.target.value = value;
-                this.transactionData.amount = Number(value) || 0;
-                
-                // Update display
-                this.updateAmountDisplay(value);
+                const value = e.target.value.trim();
+                const isValidDecimal = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value);
+                this.transactionData.amount = isValidDecimal ? Number(value) : 0;
+                this.updateAmountDisplay(this.transactionData.amount, false);
             });
         }
     }
@@ -428,6 +425,10 @@ class ChallanApp {
     }
     
     addDigit(digit) {
+        if (!Number.isInteger(this.transactionData.amount)) {
+            this.showNotification('Use Text to edit paise, or press Clear to enter a new amount.', 'warning');
+            return;
+        }
         const currentAmount = this.transactionData.amount.toString();
         const newAmount = currentAmount + digit;
         
@@ -460,7 +461,7 @@ class ChallanApp {
         this.updateAmountDisplay(0);
     }
     
-    updateAmountDisplay(amount) {
+    updateAmountDisplay(amount, syncTextInput = true) {
         const displayElement = document.getElementById('amount-display');
         if (displayElement) {
             displayElement.textContent = (Number(amount) || 0).toLocaleString('en-IN');
@@ -468,7 +469,7 @@ class ChallanApp {
         
         // Update text input if visible
         const textInput = document.getElementById('amount-text-input');
-        if (textInput && document.getElementById('text-input').classList.contains('active')) {
+        if (syncTextInput && textInput && document.getElementById('text-input').classList.contains('active')) {
             textInput.value = amount;
         }
     }
@@ -482,8 +483,9 @@ class ChallanApp {
     }
     
     proceedToConfirmation() {
-        if (this.transactionData.amount <= 0) {
-            this.showNotification('Please enter a valid amount', 'error');
+        const amount = this.transactionData.amount;
+        if (!(amount > 0 && amount <= 1000000)) {
+            this.showNotification('Enter ₹0.01 to ₹10,00,000 with up to two decimal places.', 'error');
             this.shakeElement('amount-display');
             return;
         }
@@ -526,7 +528,11 @@ class ChallanApp {
         }
         
         if (amountElement) {
-            amountElement.textContent = `₹${parseInt(this.transactionData.amount).toLocaleString('en-IN')}`;
+            const amount = this.transactionData.amount;
+            amountElement.textContent = `₹${amount.toLocaleString('en-IN', {
+                minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+                maximumFractionDigits: 2
+            })}`;
         }
         
         if (datetimeElement) {
