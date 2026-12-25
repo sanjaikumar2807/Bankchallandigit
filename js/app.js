@@ -6,7 +6,8 @@ const GUIDANCE_MESSAGES = {
     withdrawal: 'You selected Withdrawal. Please enter your account number.',
     amount: 'Please enter the amount using the keypad or voice input.',
     confirm: 'Please confirm your transaction details.',
-    receipt: 'Challan generated successfully. You can now print or save your challan as a PDF.'
+    receipt: 'Challan generated successfully. You can now print or save your challan as a PDF.',
+    help: 'English assistance is active. Select deposit or withdrawal to begin.'
 };
 
 function escapeChallanText(value) {
@@ -966,20 +967,20 @@ class ChallanApp {
     }
 
     speakWelcome(requested = false) {
-        this.playGuidance('welcome', requested);
+        this.playGuidance('welcome', { requested });
     }
 
-    playGuidance(prompt, requested = false) {
+    playGuidance(prompt, { language = this.currentLanguage, requested = false } = {}) {
         const text = GUIDANCE_MESSAGES[prompt];
         if (!this.voiceEnabled || !text) return;
 
         const fallback = () => {
-            if (!this.speakText(text) && requested) {
+            if (!this.speakText(text, language) && requested) {
                 this.showNotification('Voice playback is unavailable on this device.', 'warning');
             }
         };
 
-        const started = window.voiceSystem?.playPrompt(prompt, this.currentLanguage, (error) => {
+        const started = window.voiceSystem?.playPrompt(prompt, language, (error) => {
             if (error.name === 'NotAllowedError') {
                 if (requested) this.showNotification('Allow sound for this site, then tap Hear welcome again.', 'warning');
                 return;
@@ -999,12 +1000,13 @@ class ChallanApp {
         }
     }
     
-    speakText(text) {
+    speakText(text, language = this.currentLanguage) {
         if (!this.voiceEnabled) return false;
 
-        const spokenText = this.currentLanguage === 'ta' ? this.translateSpeech(text) : text;
+        const spokenText = language === 'ta' ? this.translateSpeech(text) : text;
+        const locale = language === 'ta' ? 'ta-IN' : 'en-IN';
         if (window.voiceSystem && window.voiceSystem.speak) {
-            return window.voiceSystem.speak(spokenText, { language: this.currentLanguage === 'ta' ? 'ta-IN' : 'en-IN' });
+            return window.voiceSystem.speak(spokenText, { language: locale });
         }
         if (!window.speechSynthesis) return false;
         
@@ -1012,7 +1014,7 @@ class ChallanApp {
         window.speechSynthesis.cancel();
         
         const utterance = new SpeechSynthesisUtterance(spokenText);
-        utterance.lang = this.currentLanguage === 'ta' ? 'ta-IN' : 'en-IN';
+        utterance.lang = locale;
         utterance.rate = 0.9;
         utterance.pitch = 1;
         utterance.volume = 1;
@@ -1044,16 +1046,7 @@ class ChallanApp {
     }
 
     speakEnglishHelp() {
-        if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
-        const helpText = 'English assistance is active. Select deposit or withdrawal to begin.';
-        if (window.voiceSystem && window.voiceSystem.speak) {
-            window.voiceSystem.speak(helpText, { language: 'en-IN' });
-            return;
-        }
-        const utterance = new SpeechSynthesisUtterance(helpText);
-        utterance.lang = 'en-IN';
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(utterance);
+        this.playGuidance('help', { language: 'en' });
     }
     
     speakNumber(number) {

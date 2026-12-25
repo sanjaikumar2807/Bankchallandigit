@@ -73,6 +73,9 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
             page.get_by_role('button', name=re.compile('New Transaction')).click()
             self.expect_guidance_playing(page, 'welcome-ta')
             page.locator('[aria-controls="accessibility-modal"]').click()
+            page.locator('[data-i18n="englishHelp"]').click()
+            self.expect_guidance_playing(page, 'help-en')
+            expect(page.locator('html')).to_have_attribute('lang', 'ta')
             page.locator('#voice-toggle').uncheck()
             expect(welcome).to_be_hidden()
             self.assertTrue(page.locator('#guidance-audio').evaluate('(player) => player.paused'))
@@ -86,7 +89,7 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
             """
             (prompt) => {
                 const player = document.getElementById('guidance-audio');
-                return player.currentSrc.endsWith('/' + prompt + '.wav') &&
+                return player.currentSrc && new URL(player.currentSrc).pathname.endsWith('/' + prompt + '.wav') &&
                     player.duration > 0 && player.currentTime > 0.05 && !player.paused;
             }
             """,
