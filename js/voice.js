@@ -3,6 +3,8 @@
 class VoiceSystem {
     constructor() {
         this.synthesis = window.speechSynthesis;
+        this.guidanceAudio = document.getElementById('guidance-audio');
+        this.playbackId = 0;
         this.recognition = null;
         this.isListening = false;
         this.isSpeaking = false;
@@ -32,7 +34,7 @@ class VoiceSystem {
     
     initialize() {
         this.initializeSpeechRecognition();
-        this.loadVoices();
+        this.synthesis?.getVoices();
         console.log('Voice system initialized');
     }
     
@@ -75,56 +77,43 @@ class VoiceSystem {
         }
     }
     
-    loadVoices() {
-        if (!this.synthesis) return;
+    playPrompt(prompt, language, onError) {
+        const player = this.guidanceAudio;
+        if (!player) return false;
 
-        const loadVoices = () => {
-            const voices = this.synthesis.getVoices();
-            console.log('Available voices:', voices.length);
-            
-            // Find preferred voice for current language
-            const preferredVoice = this.findPreferredVoice(voices);
-            if (preferredVoice) {
-                this.voiceSettings.voice = preferredVoice;
-            }
-        };
-        
-        if (this.synthesis.getVoices().length > 0) {
-            loadVoices();
+        this.stopSpeaking();
+        const playback = this.playbackId;
+        const source = `${player.dataset.baseUrl}${prompt}-${language}.wav`;
+        if (player.getAttribute('src') !== source) {
+            player.src = source;
         } else {
-            this.synthesis.onvoiceschanged = loadVoices;
+            player.currentTime = 0;
         }
+
+        player.play().catch((error) => {
+            if (playback === this.playbackId) onError(error);
+        });
+        return true;
     }
-    
-    findPreferredVoice(voices) {
-        // Try to find voice that matches current language
-        const langVoices = voices.filter(voice => voice.lang.startsWith(this.currentLanguage));
-        
-        if (langVoices.length > 0) {
-            // Prefer female voices if available
-            const femaleVoice = langVoices.find(voice => 
-                voice.name.toLowerCase().includes('female')
-            );
-            return femaleVoice || langVoices[0];
-        }
-        
-        // Fallback to default English voice
-        const englishVoice = voices.find(voice => 
-            voice.lang.startsWith('en')
-        );
-        
-        return englishVoice || voices[0];
+
+    findPreferredVoice(language) {
+        const voices = this.synthesis.getVoices();
+        const locale = language.toLowerCase();
+        const base = locale.split('-')[0];
+        return voices.find(voice => voice.lang.toLowerCase() === locale)
+            || voices.find(voice => voice.lang.toLowerCase().split('-')[0] === base);
     }
     
     // Text-to-Speech Methods
     speak(text, options = {}) {
+        if (window.challanApp?.voiceEnabled === false) return false;
         if (!this.synthesis) {
             console.warn('Speech synthesis not supported');
             return false;
         }
         
-        // Cancel any ongoing speech
-        this.synthesis.cancel();
+        this.stopSpeaking();
+        const playback = this.playbackId;
         
         const utterance = new SpeechSynthesisUtterance(text);
         
@@ -136,22 +125,24 @@ class VoiceSystem {
         utterance.lang = settings.language || this.currentLanguage;
         
         // Set voice if specified
-        if (settings.voice) {
-            utterance.voice = settings.voice;
-        }
+        const voice = settings.voice || this.findPreferredVoice(utterance.lang);
+        if (voice) utterance.voice = voice;
         
         // Set up event handlers
         utterance.onstart = () => {
+            if (playback !== this.playbackId) return;
             this.isSpeaking = true;
             this.onSpeechStart(text);
         };
         
         utterance.onend = () => {
+            if (playback !== this.playbackId) return;
             this.isSpeaking = false;
             this.onSpeechEnd(text);
         };
         
         utterance.onerror = (event) => {
+            if (playback !== this.playbackId) return;
             this.isSpeaking = false;
             if (event.error === 'not-allowed') {
                 this.updateSpeakingIndicator(false);
@@ -166,10 +157,11 @@ class VoiceSystem {
     }
     
     stopSpeaking() {
-        if (this.synthesis) {
-            this.synthesis.cancel();
-            this.isSpeaking = false;
-        }
+        this.playbackId++;
+        this.guidanceAudio?.pause();
+        this.synthesis?.cancel();
+        this.isSpeaking = false;
+        this.updateSpeakingIndicator(false);
     }
     
     // Speech-to-Text Methods
@@ -194,6 +186,7 @@ class VoiceSystem {
         }
         
         try {
+            this.stopSpeaking();
             this.recognition.start();
             return true;
         } catch (error) {
@@ -311,7 +304,6 @@ class VoiceSystem {
         
         if (amount > 0) {
             window.challanApp.setAmount(amount);
-            this.speak(`Amount set to ${amount} rupees`);
             return true;
         }
         
@@ -346,9 +338,7 @@ class VoiceSystem {
             'You can also say: scan barcode, or print challan when available.'
         ];
         
-        instructions.forEach((instruction, index) => {
-            setTimeout(() => this.speak(instruction), index * 3000);
-        });
+        this.speak(instructions.join(' '));
     }
     
     extractAmountFromText(text) {
@@ -436,9 +426,6 @@ class VoiceSystem {
             if (this.recognition) {
                 this.recognition.lang = language;
             }
-            
-            // Reload voices for new language
-            this.loadVoices();
             
             return true;
         }
