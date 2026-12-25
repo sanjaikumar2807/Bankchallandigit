@@ -416,6 +416,18 @@ body {
     transform: translateY(-2px);
 }
 
+.welcome-voice-btn:not([hidden]) {
+    display: inline-flex;
+    flex-direction: row;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+}
+
+.welcome-voice-btn[hidden] {
+    display: none;
+}
+
 .quick-action-btn .icon {
     font-size: var(--font-size-lg);
     margin-bottom: var(--spacing-xs);

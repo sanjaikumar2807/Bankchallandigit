@@ -76,6 +76,8 @@ class VoiceSystem {
     }
     
     loadVoices() {
+        if (!this.synthesis) return;
+
         const loadVoices = () => {
             const voices = this.synthesis.getVoices();
             console.log('Available voices:', voices.length);
@@ -151,7 +153,10 @@ class VoiceSystem {
         
         utterance.onerror = (event) => {
             this.isSpeaking = false;
-            console.error('Speech synthesis error:', event.error);
+            if (event.error === 'not-allowed') {
+                this.updateSpeakingIndicator(false);
+                return;
+            }
             this.onSpeechError(event.error, text);
         };
         

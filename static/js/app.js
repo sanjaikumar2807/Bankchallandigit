@@ -1,5 +1,7 @@
 // Bank Challan Machine - Main Application JavaScript
 
+const WELCOME_MESSAGE = 'Welcome to Bank Challan Service. Please select a transaction type to begin.';
+
 function escapeChallanText(value) {
     return String(value ?? '').replace(/[&<>"']/g, (character) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -57,6 +59,7 @@ class ChallanApp {
         
         // Load saved preferences
         this.loadUserPreferences();
+        this.speakWelcome();
         
         console.log('Bank Challan Machine initialized successfully');
     }
@@ -94,6 +97,8 @@ class ChallanApp {
         document.querySelectorAll('[data-input-method]').forEach(button => {
             button.addEventListener('click', () => this.setInputMethod(button.dataset.inputMethod));
         });
+
+        document.getElementById('welcome-voice-button')?.addEventListener('click', () => this.speakWelcome());
 
         const savedChallanLookup = document.getElementById('saved-challan-lookup');
         if (savedChallanLookup) {
@@ -341,7 +346,7 @@ class ChallanApp {
     initializeScreen(screenId) {
         switch(screenId) {
             case 'welcome-screen':
-                this.speakText('Welcome to Bank Challan Service. Please select a transaction type to begin.');
+                this.speakWelcome();
                 break;
             case 'account-screen':
                 document.getElementById('account-number').focus();
@@ -953,12 +958,21 @@ class ChallanApp {
     
     // Voice System
     initializeVoice() {
-        // Check if speech synthesis is available
-        if ('speechSynthesis' in window) {
-            this.voiceEnabled = true;
-        } else {
-            this.voiceEnabled = false;
-            console.warn('Speech synthesis not supported');
+        this.voiceAvailable = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
+        this.voiceEnabled = this.voiceAvailable;
+    }
+
+    speakWelcome() {
+        this.speakText(WELCOME_MESSAGE);
+    }
+
+    updateVoiceControls() {
+        const welcomeButton = document.getElementById('welcome-voice-button');
+        if (welcomeButton) welcomeButton.hidden = !this.voiceEnabled;
+        const voiceToggle = document.getElementById('voice-toggle');
+        if (voiceToggle) {
+            voiceToggle.checked = this.voiceEnabled;
+            voiceToggle.disabled = !this.voiceAvailable;
         }
     }
     
@@ -985,7 +999,7 @@ class ChallanApp {
 
     translateSpeech(text) {
         const translations = {
-            'Welcome to Bank Challan Service. Please select a transaction type to begin.': 'வங்கி சலான் சேவைக்கு வரவேற்கிறோம். தொடங்க ஒரு பரிவர்த்தனை வகையைத் தேர்ந்தெடுக்கவும்.',
+            [WELCOME_MESSAGE]: 'வங்கி சலான் சேவைக்கு வரவேற்கிறோம். தொடங்க ஒரு பரிவர்த்தனை வகையைத் தேர்ந்தெடுக்கவும்.',
             'Please enter the amount using the keypad or voice input.': 'விசைப்பலகை அல்லது குரல் உள்ளீட்டைப் பயன்படுத்தி தொகையை உள்ளிடவும்.',
             'Please confirm your transaction details.': 'உங்கள் பரிவர்த்தனை விவரங்களை உறுதிப்படுத்தவும்.',
             'Challan generated successfully. You can now print or download your challan.': 'சலான் வெற்றிகரமாக உருவாக்கப்பட்டது. இப்போது சலானை அச்சிடலாம் அல்லது பதிவிறக்கலாம்.',
@@ -1281,8 +1295,8 @@ class ChallanApp {
 
     changeLanguage(language) {
         const translations = {
-            en: { language: 'Language', accessibility: 'Accessibility', chooseLanguage: 'Choose language', accessibilityOptions: 'Accessibility options', largeText: 'Large text', highContrast: 'High contrast', reducedMotion: 'Reduce motion', voiceGuidance: 'Voice guidance', englishHelp: 'Speak English help' },
-            ta: { language: 'மொழி', accessibility: 'அணுகல்தன்மை', chooseLanguage: 'மொழியைத் தேர்ந்தெடுக்கவும்', accessibilityOptions: 'அணுகல்தன்மை விருப்பங்கள்', largeText: 'பெரிய எழுத்து', highContrast: 'உயர் மாறுபாடு', reducedMotion: 'குறைந்த இயக்கம்', voiceGuidance: 'குரல் வழிகாட்டுதல்', englishHelp: 'ஆங்கில உதவியைப் பேசவும்' }
+            en: { language: 'Language', accessibility: 'Accessibility', chooseLanguage: 'Choose language', accessibilityOptions: 'Accessibility options', largeText: 'Large text', highContrast: 'High contrast', reducedMotion: 'Reduce motion', voiceGuidance: 'Voice guidance', englishHelp: 'Speak English help', hearWelcome: 'Hear welcome' },
+            ta: { language: 'மொழி', accessibility: 'அணுகல்தன்மை', chooseLanguage: 'மொழியைத் தேர்ந்தெடுக்கவும்', accessibilityOptions: 'அணுகல்தன்மை விருப்பங்கள்', largeText: 'பெரிய எழுத்து', highContrast: 'உயர் மாறுபாடு', reducedMotion: 'குறைந்த இயக்கம்', voiceGuidance: 'குரல் வழிகாட்டுதல்', englishHelp: 'ஆங்கில உதவியைப் பேசவும்', hearWelcome: 'வரவேற்பைக் கேளுங்கள்' }
         };
         if (!translations[language]) return;
         this.currentLanguage = language;
@@ -1302,8 +1316,11 @@ class ChallanApp {
         const className = `accessibility-${setting.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
         document.body.classList.toggle(className, enabled);
         localStorage.setItem(`accessibility-${setting}`, enabled);
-        if (setting === 'voice') this.voiceEnabled = enabled;
-        if (setting === 'voice' && !enabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+        if (setting === 'voice') {
+            this.voiceEnabled = enabled && this.voiceAvailable;
+            this.updateVoiceControls();
+            if (!this.voiceEnabled) window.speechSynthesis?.cancel();
+        }
     }
 
     loadAccessibilityPreferences() {
@@ -1316,8 +1333,6 @@ class ChallanApp {
         const savedVoice = localStorage.getItem('accessibility-voice');
         if (savedVoice !== null) {
             this.updateAccessibility('voice', savedVoice === 'true');
-            const voiceToggle = document.getElementById('voice-toggle');
-            if (voiceToggle) voiceToggle.checked = savedVoice === 'true';
         }
     }
     
@@ -1325,7 +1340,7 @@ class ChallanApp {
         // Load saved preferences from localStorage
         const savedVoice = localStorage.getItem('voiceEnabled');
         if (savedVoice !== null) {
-            this.voiceEnabled = savedVoice === 'true';
+            this.voiceEnabled = this.voiceAvailable && savedVoice === 'true';
         }
         
         const savedLanguage = localStorage.getItem('language');
@@ -1334,6 +1349,7 @@ class ChallanApp {
         }
         this.changeLanguage(this.currentLanguage);
         this.loadAccessibilityPreferences();
+        this.updateVoiceControls();
     }
     
     saveUserPreferences() {

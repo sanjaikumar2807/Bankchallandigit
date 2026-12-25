@@ -1,5 +1,6 @@
 """Optional Chromium rehearsal against Django's isolated test database."""
 
+import json
 import os
 import re
 from io import StringIO
@@ -14,6 +15,65 @@ from challan.models import Challan, Transaction
 
 
 class SubmissionDemoTests(StaticLiveServerTestCase):
+    def test_welcome_voice_on_first_load_and_with_browser_activation(self):
+        with sync_playwright() as playwright, playwright.chromium.launch(
+            channel=os.environ.get('DEMO_BROWSER_CHANNEL', 'chrome'),
+        ) as browser:
+            scenarios = (
+                {'language': 'en', 'enabled': True, 'requires_click': False},
+                {'language': 'ta', 'enabled': True, 'requires_click': True},
+                {'language': 'en', 'enabled': False, 'requires_click': False},
+            )
+            for scenario in scenarios:
+                with self.subTest(**scenario), browser.new_context(
+                    viewport={'width': 390, 'height': 844},
+                ) as context:
+                    page = context.new_page()
+                    page.add_init_script(f'const settings = {json.dumps(scenario)};\n' + """
+                        localStorage.setItem('language', settings.language);
+                        localStorage.setItem('accessibility-voice', String(settings.enabled));
+                        const speech = window.testSpeech = { attempts: [], spoken: [] };
+                        let activated = false;
+                        document.addEventListener('click', (event) => {
+                            if (event.isTrusted) activated = true;
+                        }, { capture: true });
+                        Object.defineProperty(window, 'speechSynthesis', { value: {
+                            getVoices() { return []; },
+                            cancel() {},
+                            speak(utterance) {
+                                const message = { text: utterance.text, language: utterance.lang };
+                                speech.attempts.push(message);
+                                if (settings.requires_click && !activated) {
+                                    utterance.onerror?.({ error: 'not-allowed' });
+                                    return;
+                                }
+                                speech.spoken.push(message);
+                                utterance.onstart?.();
+                                utterance.onend?.();
+                            }
+                        } });
+                    """)
+                    page.goto(self.live_server_url, wait_until='domcontentloaded')
+                    welcome_button = page.locator('#welcome-voice-button')
+                    if not scenario['enabled']:
+                        expect(welcome_button).to_be_hidden()
+                        self.assertEqual(page.evaluate('window.testSpeech.attempts'), [])
+                        continue
+
+                    expect(welcome_button).to_be_visible()
+                    attempts = page.evaluate('window.testSpeech.attempts')
+                    self.assertEqual(len(attempts), 1)
+                    if scenario['requires_click']:
+                        self.assertEqual(attempts[0]['language'], 'ta-IN')
+                        self.assertIn('வரவேற்கிறோம்', attempts[0]['text'])
+                        self.assertEqual(page.evaluate('window.testSpeech.spoken'), [])
+                        welcome_button.click()
+                    else:
+                        self.assertEqual(attempts[0]['language'], 'en-IN')
+                        self.assertIn('Welcome to Bank Challan Service', attempts[0]['text'])
+                    self.assertEqual(page.evaluate('window.testSpeech.spoken'), attempts)
+                    expect(page.locator('#welcome-screen')).to_be_visible()
+
     def test_deposit_receipt_lookup_and_insufficient_balance(self):
         with override_settings(DEBUG=True):
             call_command('seed_demo_data', stdout=StringIO())
