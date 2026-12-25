@@ -2,7 +2,7 @@ let cameraRequest = 0;
 
 function setScannerStatus(message) {
     const status = document.getElementById('scanner-status');
-    if (status) status.textContent = message;
+    if (status) setChallanText(status, message);
 }
 
 function releaseScannerCamera(video) {

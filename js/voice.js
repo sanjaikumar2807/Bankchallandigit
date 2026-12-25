@@ -311,7 +311,6 @@ class VoiceSystem {
         
         if (amount > 0) {
             window.challanApp.setAmount(amount);
-            this.speak(`Amount set to ${amount} rupees`);
             return true;
         }
         
@@ -336,7 +335,7 @@ class VoiceSystem {
     
     handleUnknownCommand(command) {
         console.log('Unknown command:', command);
-        this.speak('I did not understand that. Please say help for instructions.');
+        window.challanApp.speakText('I did not understand that. Please say help for instructions.');
     }
     
     provideHelpInstructions() {
@@ -347,7 +346,7 @@ class VoiceSystem {
         ];
         
         instructions.forEach((instruction, index) => {
-            setTimeout(() => this.speak(instruction), index * 3000);
+            setTimeout(() => window.challanApp.speakText(instruction), index * 3000);
         });
     }
     
@@ -419,10 +418,10 @@ class VoiceSystem {
             
             if (listening) {
                 statusIndicator.classList.add('active');
-                statusText.textContent = 'Listening...';
+                setChallanText(statusText, 'Listening...');
             } else {
                 statusIndicator.classList.remove('active');
-                statusText.textContent = 'Ready to listen';
+                setChallanText(statusText, 'Ready to listen');
             }
         }
     }

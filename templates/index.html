@@ -4,8 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=i18n-1">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
     <style>
@@ -91,14 +91,14 @@
         <header class="app-header">
             <div class="header-content">
                 <div class="bank-logo">
-                    <img src="{% static 'assets/bank-logo.png' %}" alt="Bank Logo" onerror="this.style.display='none'">
-                    <h1>Bank Challan Machine</h1>
+                    <img src="{% static 'assets/bank-logo.png' %}" alt="Bank Logo" data-i18n-alt="Bank Logo" onerror="this.style.display='none'">
+                    <h1 data-i18n="Bank Challan Machine">Bank Challan Machine</h1>
                 </div>
                 <div class="header-info">
                     <div class="datetime" id="datetime"></div>
                     <div class="help-button" onclick="showHelp()">
                         <span class="help-icon">?</span>
-                        <span class="help-text">Help</span>
+                        <span class="help-text" data-i18n="Help">Help</span>
                     </div>
                 </div>
             </div>
@@ -110,12 +110,12 @@
             <div id="welcome-screen" class="screen active">
                 <div class="screen-content">
                     <div class="welcome-section">
-                        <h2 class="screen-title">Welcome to Bank Challan Service</h2>
-                        <p class="screen-subtitle">Please select a transaction type to begin</p>
-                        <p class="demo-notice">Use sample account details only. Transactions are simulated.</p>
+                        <h2 class="screen-title" data-i18n="Welcome to Bank Challan Service">Welcome to Bank Challan Service</h2>
+                        <p class="screen-subtitle" data-i18n="Please select a transaction type to begin">Please select a transaction type to begin</p>
+                        <p class="demo-notice" data-i18n="Use sample account details only. Transactions are simulated.">Use sample account details only. Transactions are simulated.</p>
                         <button id="welcome-voice-button" class="quick-action-btn welcome-voice-btn" type="button" hidden>
                             <span aria-hidden="true">🔊</span>
-                            <span class="text" data-i18n="hearWelcome">Hear welcome</span>
+                            <span class="text" data-i18n="Hear welcome">Hear welcome</span>
                         </button>
                     </div>
                     
@@ -123,42 +123,42 @@
                         <button class="transaction-btn primary" onclick="selectTransactionType('deposit')">
                             <div class="btn-icon">💰</div>
                             <div class="btn-text">
-                                <h3>Deposit</h3>
-                                <p>Deposit money into account</p>
+                                <h3 data-i18n="Deposit">Deposit</h3>
+                                <p data-i18n="Deposit money into account">Deposit money into account</p>
                             </div>
                         </button>
                         
                         <button class="transaction-btn secondary" onclick="selectTransactionType('withdrawal')">
                             <div class="btn-icon">💸</div>
                             <div class="btn-text">
-                                <h3>Withdrawal</h3>
-                                <p>Withdraw money from account</p>
+                                <h3 data-i18n="Withdrawal">Withdrawal</h3>
+                                <p data-i18n="Withdraw money from account">Withdraw money from account</p>
                             </div>
                         </button>
                     </div>
                     
-                    <div class="quick-actions" aria-label="Application preferences">
+                    <div class="quick-actions" aria-label="Application preferences" data-i18n-aria-label="Application preferences">
                         <button class="quick-action-btn" type="button" onclick="showLanguageSelector()" aria-haspopup="dialog" aria-controls="language-modal">
                             <span class="icon">🌍</span>
-                            <span class="text" data-i18n="language">Language</span>
+                            <span class="text" data-i18n="Language">Language</span>
                         </button>
                         <button class="quick-action-btn" type="button" onclick="showAccessibilityOptions()" aria-haspopup="dialog" aria-controls="accessibility-modal">
                             <span class="icon">♿</span>
-                            <span class="text" data-i18n="accessibility">Accessibility</span>
+                            <span class="text" data-i18n="Accessibility">Accessibility</span>
                         </button>
                         {% if show_local_transaction_history %}
-                        <a class="quick-action-btn history-link" href="{% url 'local_transaction_history' %}">Transaction History</a>
+                        <a class="quick-action-btn history-link" href="{% url 'local_transaction_history' %}" data-i18n="Transaction History">Transaction History</a>
                         {% endif %}
                     </div>
 
                     <details class="saved-challan-details">
-                        <summary>Saved Challan Lookup</summary>
-                        <form id="saved-challan-lookup" class="barcode-lookup-section">
-                            <label for="saved-challan-reference">Saved challan number</label>
+                        <summary data-i18n="Saved Challan Lookup">Saved Challan Lookup</summary>
+                        <form id="saved-challan-lookup" class="barcode-lookup-section" novalidate>
+                            <label for="saved-challan-reference" data-i18n="Saved challan number">Saved challan number</label>
                             <div class="barcode-lookup-row">
                                 <input type="text" id="saved-challan-reference" maxlength="20"
-                                       placeholder="Enter the number from your receipt" autocomplete="off" required>
-                                <button type="submit">Find Saved Challan</button>
+                                       placeholder="Enter the number from your receipt" data-i18n-placeholder="Enter the number from your receipt" autocomplete="off" required>
+                                <button type="submit" data-i18n="Find Saved Challan">Find Saved Challan</button>
                             </div>
                         </form>
                     </details>
@@ -169,76 +169,76 @@
             <div id="account-screen" class="screen">
                 <div class="screen-content">
                     <div class="screen-header">
-                        <button class="back-btn" onclick="goBack()">← Back</button>
-                        <h2 class="screen-title">Enter Account Details</h2>
+                        <button class="back-btn" onclick="goBack()" data-i18n="← Back">← Back</button>
+                        <h2 class="screen-title" data-i18n="Enter Account Details">Enter Account Details</h2>
                     </div>
                     
                     <div class="account-input-section">
                         <div class="input-group">
-                            <label class="input-label" for="account-number">Account Number</label>
+                            <label class="input-label" for="account-number" data-i18n="Account Number">Account Number</label>
                             <div class="input-with-scan">
                                 <input type="text"
                                        id="account-number"
                                        class="large-input"
                                        inputmode="numeric"
                                        autocomplete="off"
-                                       placeholder="Enter 12-digit account number"
+                                       placeholder="Enter 12-digit account number" data-i18n-placeholder="Enter 12-digit account number"
                                        maxlength="12"
                                        pattern="[0-9]{12}">
                                 <button class="scan-btn" type="button" onclick="startBarcodeScanner()" aria-controls="scanner-section">
                                     <span class="scan-icon" aria-hidden="true">📷</span>
-                                    <span class="scan-text">Scan</span>
+                                    <span class="scan-text" data-i18n="Scan">Scan</span>
                                 </button>
                             </div>
                             <div id="account-lookup-badge" class="account-lookup-badge" style="display: none;"></div>
                         </div>
                         
                         <div class="input-group">
-                            <label class="input-label" for="confirm-account-number">Confirm Account Number</label>
+                            <label class="input-label" for="confirm-account-number" data-i18n="Confirm Account Number">Confirm Account Number</label>
                             <input type="text" 
                                    id="confirm-account-number" 
                                    class="large-input" 
-                                   placeholder="Re-enter account number"
+                                   placeholder="Re-enter account number" data-i18n-placeholder="Re-enter account number"
                                    maxlength="12"
                                    pattern="[0-9]{12}">
                         </div>
                         
                         <div class="input-group">
-                            <label class="input-label" for="account-holder-name">Account Holder Name</label>
+                            <label class="input-label" for="account-holder-name" data-i18n="Account Holder Name">Account Holder Name</label>
                             <input type="text" 
                                    id="account-holder-name" 
                                    class="large-input" 
-                                   placeholder="Enter account holder name">
+                                   placeholder="Enter account holder name" data-i18n-placeholder="Enter account holder name">
                         </div>
                         
                         
                         <div class="scanner-section" id="scanner-section" hidden>
                             <div class="scanner-container">
-                                <video id="scanner-video" muted autoplay playsinline aria-label="Camera preview"></video>
+                                <video id="scanner-video" muted autoplay playsinline aria-label="Camera preview" data-i18n-aria-label="Camera preview"></video>
                                 <div class="scanner-overlay" aria-hidden="true">
                                     <div class="scan-frame"></div>
                                 </div>
                             </div>
                             <p id="scanner-status" role="status"></p>
                             <div class="scanner-controls">
-                                <button class="control-btn" type="button" onclick="stopScanner()">Cancel</button>
-                                <button class="control-btn primary" type="button" onclick="captureScan()">Capture</button>
+                                <button class="control-btn" type="button" onclick="stopScanner()" data-i18n="Cancel">Cancel</button>
+                                <button class="control-btn primary" type="button" onclick="captureScan()" data-i18n="Capture">Capture</button>
                             </div>
                         </div>
 
                         <div class="barcode-lookup-section">
-                            <label for="manual-barcode-input">🔍 Or enter a barcode / account number to look up:</label>
+                            <label for="manual-barcode-input" data-i18n="🔍 Or enter a barcode / account number to look up:">🔍 Or enter a barcode / account number to look up:</label>
                             <div class="barcode-lookup-row">
                                 <input type="text" id="manual-barcode-input"
-                                       placeholder="Enter barcode or 12-digit account number"
+                                       placeholder="Enter barcode or 12-digit account number" data-i18n-placeholder="Enter barcode or 12-digit account number"
                                        maxlength="30">
-                                <button type="button" onclick="manualBarcodeLookup()">Look up</button>
+                                <button type="button" onclick="manualBarcodeLookup()" data-i18n="Look up">Look up</button>
                             </div>
                         </div>
                     </div>
                     
                     <div class="action-buttons">
-                        <button class="action-btn primary large" onclick="proceedToAmount()">
+                        <button class="action-btn primary large" onclick="proceedToAmount()" data-i18n="Continue to Amount">
                             Continue to Amount
                         </button>
                     </div>
@@ -249,8 +249,8 @@
             <div id="amount-screen" class="screen">
                 <div class="screen-content">
                     <div class="screen-header">
-                        <button class="back-btn" onclick="goBack()">← Back</button>
-                        <h2 class="screen-title">Enter Amount</h2>
+                        <button class="back-btn" onclick="goBack()" data-i18n="← Back">← Back</button>
+                        <h2 class="screen-title" data-i18n="Enter Amount">Enter Amount</h2>
                     </div>
                     
                     <div class="amount-input-section">
@@ -262,15 +262,15 @@
                         <div class="input-methods">
                             <button class="method-btn active" type="button" data-input-method="keypad">
                                 <span class="method-icon">🔢</span>
-                                <span class="method-text">Keypad</span>
+                                <span class="method-text" data-i18n="Keypad">Keypad</span>
                             </button>
                             <button class="method-btn" type="button" data-input-method="voice">
                                 <span class="method-icon">🎤</span>
-                                <span class="method-text">Voice</span>
+                                <span class="method-text" data-i18n="Voice">Voice</span>
                             </button>
                             <button class="method-btn" type="button" data-input-method="text">
                                 <span class="method-icon">⌨️</span>
-                                <span class="method-text">Text</span>
+                                <span class="method-text" data-i18n="Text">Text</span>
                             </button>
                         </div>
                         
@@ -288,7 +288,7 @@
                                 <button class="key-btn" onclick="addDigit('9')">9</button>
                                 <button class="key-btn" onclick="addDigit('0')">0</button>
                                 <button class="key-btn" onclick="addDigit('00')">00</button>
-                                <button class="key-btn clear" onclick="clearAmount()">Clear</button>
+                                <button class="key-btn clear" onclick="clearAmount()" data-i18n="Clear">Clear</button>
                             </div>
                             
                             <div class="quick-amounts">
@@ -305,19 +305,19 @@
                             <div class="voice-controls">
                                 <button class="voice-btn" id="voice-btn" onclick="toggleVoiceInput()">
                                     <span class="voice-icon">🎤</span>
-                                    <span class="voice-text">Tap to Speak Amount</span>
+                                    <span class="voice-text" data-i18n="Tap to Speak Amount">Tap to Speak Amount</span>
                                 </button>
                                 <div class="voice-status" id="voice-status">
                                     <div class="status-indicator"></div>
-                                    <span class="status-text">Ready to listen</span>
+                                    <span class="status-text" data-i18n="Ready to listen">Ready to listen</span>
                                 </div>
                             </div>
                             <div class="voice-instructions">
-                                <h4>Say the amount clearly:</h4>
+                                <h4 data-i18n="Say the amount clearly:">Say the amount clearly:</h4>
                                 <ul>
-                                    <li>"One thousand rupees"</li>
-                                    <li>"Five hundred"</li>
-                                    <li>"Two thousand five hundred"</li>
+                                    <li data-i18n="&quot;One thousand rupees&quot;">"One thousand rupees"</li>
+                                    <li data-i18n="&quot;Five hundred&quot;">"Five hundred"</li>
+                                    <li data-i18n="&quot;Two thousand five hundred&quot;">"Two thousand five hundred"</li>
                                 </ul>
                             </div>
                         </div>
@@ -328,14 +328,14 @@
                                 <input type="text" 
                                        id="amount-text-input" 
                                        class="large-input text-input" 
-                                       placeholder="Enter amount in rupees"
+                                       placeholder="Enter amount in rupees" data-i18n-placeholder="Enter amount in rupees"
                                        inputmode="decimal">
                             </div>
                         </div>
                     </div>
                     
                     <div class="action-buttons">
-                        <button class="action-btn primary large" onclick="proceedToConfirmation()">
+                        <button class="action-btn primary large" onclick="proceedToConfirmation()" data-i18n="Continue to Confirmation">
                             Continue to Confirmation
                         </button>
                     </div>
@@ -346,32 +346,32 @@
             <div id="confirmation-screen" class="screen">
                 <div class="screen-content">
                     <div class="screen-header">
-                        <button class="back-btn" onclick="goBack()">← Back</button>
-                        <h2 class="screen-title">Confirm Transaction Details</h2>
+                        <button class="back-btn" onclick="goBack()" data-i18n="← Back">← Back</button>
+                        <h2 class="screen-title" data-i18n="Confirm Transaction Details">Confirm Transaction Details</h2>
                     </div>
                     
                     <div class="confirmation-section">
                         <div class="transaction-summary">
-                            <h3>Transaction Summary</h3>
+                            <h3 data-i18n="Transaction Summary">Transaction Summary</h3>
                             <div class="summary-details">
                                 <div class="detail-row">
-                                    <span class="detail-label">Transaction Type:</span>
+                                    <span class="detail-label" data-i18n="Transaction Type:">Transaction Type:</span>
                                     <span class="detail-value" id="confirm-type">-</span>
                                 </div>
                                 <div class="detail-row">
-                                    <span class="detail-label">Account Number:</span>
+                                    <span class="detail-label" data-i18n="Account Number:">Account Number:</span>
                                     <span class="detail-value" id="confirm-account">-</span>
                                 </div>
                                 <div class="detail-row">
-                                    <span class="detail-label">Account Holder:</span>
+                                    <span class="detail-label" data-i18n="Account Holder:">Account Holder:</span>
                                     <span class="detail-value" id="confirm-name">-</span>
                                 </div>
                                 <div class="detail-row amount-row">
-                                    <span class="detail-label">Amount:</span>
+                                    <span class="detail-label" data-i18n="Amount:">Amount:</span>
                                     <span class="detail-value amount" id="confirm-amount">₹0</span>
                                 </div>
                                 <div class="detail-row">
-                                    <span class="detail-label">Date & Time:</span>
+                                    <span class="detail-label" data-i18n="Date &amp; Time:">Date & Time:</span>
                                     <span class="detail-value" id="confirm-datetime">-</span>
                                 </div>
                             </div>
@@ -382,15 +382,15 @@
                                 <label class="checkbox-label">
                                     <input type="checkbox" id="confirm-checkbox">
                                     <span class="checkmark"></span>
-                                    I confirm that all details are correct
+                                    <span data-i18n="I confirm that all details are correct">I confirm that all details are correct</span>
                                 </label>
                             </div>
                             
                             <div class="action-buttons">
-                                <button class="action-btn secondary large" onclick="goBack()">
+                                <button class="action-btn secondary large" onclick="goBack()" data-i18n="Edit Details">
                                     Edit Details
                                 </button>
-                                <button class="action-btn primary large" onclick="generateChallan()">
+                                <button class="action-btn primary large" onclick="generateChallan()" data-i18n="Generate Challan">
                                     Generate Challan
                                 </button>
                             </div>
@@ -403,7 +403,7 @@
             <div id="challan-screen" class="screen">
                 <div class="screen-content">
                     <div class="screen-header">
-                        <h2 class="screen-title">Challan Preview</h2>
+                        <h2 class="screen-title" data-i18n="Challan Preview">Challan Preview</h2>
                     </div>
                     
                     <div class="challan-preview">
@@ -414,17 +414,17 @@
                         <div class="print-actions">
                             <button class="print-btn primary large" onclick="printChallan()">
                                 <span class="print-icon">🖨️</span>
-                                <span class="print-text">Print / Save as PDF</span>
+                                <span class="print-text" data-i18n="Print / Save as PDF">Print / Save as PDF</span>
                             </button>
                             <button class="action-btn secondary large" onclick="window.challanApp.restartSession()">
                                 <span>🔄</span>
-                                <span>New Transaction</span>
+                                <span data-i18n="New Transaction">New Transaction</span>
                             </button>
                             {% if show_local_transaction_history %}
-                            <a class="action-btn secondary large history-link" href="{% url 'local_transaction_history' %}">Transaction History</a>
+                            <a class="action-btn secondary large history-link" href="{% url 'local_transaction_history' %}" data-i18n="Transaction History">Transaction History</a>
                             {% endif %}
                         </div>
-                        <p class="print-instructions">For a PDF copy, choose “Save as PDF” in your browser’s print dialog.</p>
+                        <p class="print-instructions" data-i18n="For a PDF copy, choose “Save as PDF” in your browser’s print dialog.">For a PDF copy, choose “Save as PDF” in your browser’s print dialog.</p>
                     </div>
                 </div>
             </div>
@@ -434,10 +434,10 @@
         <footer class="app-footer">
             <div class="footer-content">
                 <div class="contact-info">
-                    <span>Digital Bank Challan &middot; Academic prototype</span>
+                    <span data-i18n="Digital Bank Challan · Academic prototype">Digital Bank Challan &middot; Academic prototype</span>
                 </div>
                 <div class="session-info">
-                    <span id="session-timer">Session: 05:00</span>
+                    <span id="session-timer" data-i18n="Session: {time}" data-i18n-params='{"time":"05:00"}'>Session: 05:00</span>
                 </div>
             </div>
         </footer>
@@ -447,24 +447,24 @@
     <div id="help-modal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3>Help & Support</h3>
-                <button class="close-btn" onclick="closeHelp()">×</button>
+                <h3 data-i18n="Help &amp; Support">Help & Support</h3>
+                <button class="close-btn" onclick="closeHelp()" aria-label="Close help dialog" data-i18n-aria-label="Close help dialog">×</button>
             </div>
             <div class="modal-body">
                 <div class="help-sections">
                     <div class="help-section">
-                        <h4>How to Use</h4>
+                        <h4 data-i18n="How to Use">How to Use</h4>
                         <ol>
-                            <li>Select Deposit or Withdrawal.</li>
-                            <li>Enter a sample account number or select Scan to look up a barcode.</li>
-                            <li>Enter an amount using the keypad, text field, or voice when supported.</li>
-                            <li>Confirm details and generate challan</li>
-                            <li>Print the challan for your records</li>
+                            <li data-i18n="Select Deposit or Withdrawal.">Select Deposit or Withdrawal.</li>
+                            <li data-i18n="Enter a sample account number or select Scan to look up a barcode.">Enter a sample account number or select Scan to look up a barcode.</li>
+                            <li data-i18n="Enter an amount using the keypad, text field, or voice when supported.">Enter an amount using the keypad, text field, or voice when supported.</li>
+                            <li data-i18n="Confirm details and generate challan">Confirm details and generate challan</li>
+                            <li data-i18n="Print the challan for your records">Print the challan for your records</li>
                         </ol>
                     </div>
                     <div class="help-section">
-                        <h4>Demo data</h4>
-                        <p>Use the sample accounts supplied with the project. This demo does not connect to a bank.</p>
+                        <h4 data-i18n="Demo data">Demo data</h4>
+                        <p data-i18n="Use the sample accounts supplied with the project. This demo does not connect to a bank.">Use the sample accounts supplied with the project. This demo does not connect to a bank.</p>
                     </div>
                 </div>
             </div>
@@ -474,14 +474,14 @@
     <div id="language-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="language-modal-title" hidden>
         <div class="modal-content preferences-modal">
             <div class="modal-header">
-                <h3 id="language-modal-title" data-i18n="chooseLanguage">Choose language</h3>
-                <button class="close-btn" type="button" onclick="closePreferences('language-modal')" aria-label="Close language dialog">×</button>
+                <h3 id="language-modal-title" data-i18n="Choose language">Choose language</h3>
+                <button class="close-btn" type="button" onclick="closePreferences('language-modal')" aria-label="Close language dialog" data-i18n-aria-label="Close language dialog">×</button>
             </div>
             <div class="modal-body preference-options">
-                <label for="language-select" data-i18n="language">Language</label>
+                <label for="language-select" data-i18n="Language">Language</label>
                 <select id="language-select" class="preference-select" onchange="changeLanguage(this.value)">
-                    <option value="en">English</option>
-                    <option value="ta">தமிழ்</option>
+                    <option value="en" data-i18n="English">English</option>
+                    <option value="ta" data-i18n="Tamil">Tamil</option>
                 </select>
             </div>
         </div>
@@ -490,25 +490,27 @@
     <div id="accessibility-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="accessibility-modal-title" hidden>
         <div class="modal-content preferences-modal">
             <div class="modal-header">
-                <h3 id="accessibility-modal-title" data-i18n="accessibilityOptions">Accessibility options</h3>
-                <button class="close-btn" type="button" onclick="closePreferences('accessibility-modal')" aria-label="Close accessibility dialog">×</button>
+                <h3 id="accessibility-modal-title" data-i18n="Accessibility options">Accessibility options</h3>
+                <button class="close-btn" type="button" onclick="closePreferences('accessibility-modal')" aria-label="Close accessibility dialog" data-i18n-aria-label="Close accessibility dialog">×</button>
             </div>
             <div class="modal-body preference-options">
-                <label class="preference-toggle"><input id="large-text-toggle" type="checkbox" onchange="updateAccessibility('largeText', this.checked)"><span data-i18n="largeText">Large text</span></label>
-                <label class="preference-toggle"><input id="high-contrast-toggle" type="checkbox" onchange="updateAccessibility('highContrast', this.checked)"><span data-i18n="highContrast">High contrast</span></label>
-                <label class="preference-toggle"><input id="reduced-motion-toggle" type="checkbox" onchange="updateAccessibility('reducedMotion', this.checked)"><span data-i18n="reducedMotion">Reduce motion</span></label>
-                <label class="preference-toggle"><input id="voice-toggle" type="checkbox" onchange="updateAccessibility('voice', this.checked)"><span data-i18n="voiceGuidance">Voice guidance</span></label>
-                <button class="btn btn-secondary" type="button" onclick="speakEnglishHelp()">🔊 <span data-i18n="englishHelp">Speak English help</span></button>
+                <label class="preference-toggle"><input id="large-text-toggle" type="checkbox" onchange="updateAccessibility('largeText', this.checked)"><span data-i18n="Large text">Large text</span></label>
+                <label class="preference-toggle"><input id="high-contrast-toggle" type="checkbox" onchange="updateAccessibility('highContrast', this.checked)"><span data-i18n="High contrast">High contrast</span></label>
+                <label class="preference-toggle"><input id="reduced-motion-toggle" type="checkbox" onchange="updateAccessibility('reducedMotion', this.checked)"><span data-i18n="Reduce motion">Reduce motion</span></label>
+                <label class="preference-toggle"><input id="voice-toggle" type="checkbox" onchange="updateAccessibility('voice', this.checked)"><span data-i18n="Voice guidance">Voice guidance</span></label>
+                <button class="btn btn-secondary" type="button" onclick="speakEnglishHelp()">🔊 <span data-i18n="Speak English help">Speak English help</span></button>
             </div>
         </div>
     </div>
 
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
-    <script src="{% static 'js/app.js' %}?v=67914c7"></script>
-    <script src="{% static 'js/scanner.js' %}"></script>
-    <script src="{% static 'js/voice.js' %}?v=67914c7"></script>
-    <script src="{% static 'js/printer.js' %}"></script>
+    <script src="{% static 'js/localization.js' %}?v=i18n-1"></script>
+    <script src="{% static 'js/localization-messages.js' %}?v=i18n-1"></script>
+    <script src="{% static 'js/app.js' %}?v=i18n-1"></script>
+    <script src="{% static 'js/scanner.js' %}?v=i18n-1"></script>
+    <script src="{% static 'js/voice.js' %}?v=i18n-1"></script>
+    <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/utils.js' %}"></script>
 </body>
 </html>

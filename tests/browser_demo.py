@@ -298,6 +298,127 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
         self.assertEqual(Transaction.objects.count(), 2)
         self.assertEqual(Challan.objects.count(), 2)
 
+    @override_settings(LOCAL_TRANSACTION_HISTORY=True)
+    def test_tamil_and_english_across_challan_workflow(self):
+        with override_settings(DEBUG=True):
+            call_command('seed_demo_data', stdout=StringIO())
+
+        tamil = re.compile(r'[\u0b80-\u0bff]')
+
+        with sync_playwright() as playwright, playwright.chromium.launch(
+            channel=os.environ.get('DEMO_BROWSER_CHANNEL', 'chrome'),
+        ) as browser:
+            page = browser.new_page(viewport={'width': 390, 'height': 844})
+            page.add_init_script('''
+                localStorage.setItem('accessibility-voice', 'false');
+                navigator.mediaDevices.getUserMedia = async () => {
+                    throw new DOMException('Test camera permission denied', 'NotAllowedError');
+                };
+            ''')
+            page.goto(self.live_server_url, wait_until='domcontentloaded')
+            welcome = page.locator('#welcome-screen')
+            expect(welcome.get_by_role('heading', name='Welcome to Bank Challan Service')).to_be_visible()
+
+            language_button = page.locator('[aria-controls="language-modal"]')
+            language_button.click()
+            page.locator('#language-select').select_option('ta')
+            page.locator('#language-modal .close-btn').click()
+            expect(page.locator('html')).to_have_attribute('lang', 'ta')
+            expect(page).to_have_title(tamil)
+            expect(welcome.locator('.screen-title')).to_contain_text(tamil)
+            expect(welcome.locator('.demo-notice')).to_contain_text(tamil)
+            expect(welcome).not_to_contain_text('Use sample account details only')
+
+            page.reload(wait_until='domcontentloaded')
+            expect(page.locator('html')).to_have_attribute('lang', 'ta')
+            expect(welcome.locator('.screen-title')).to_contain_text(tamil)
+            page.locator('.help-button').click()
+            help_dialog = page.locator('#help-modal')
+            expect(help_dialog).to_be_visible()
+            expect(help_dialog.get_by_role('heading', level=3)).to_contain_text(tamil)
+            expect(help_dialog).not_to_contain_text('How to Use')
+            help_dialog.locator('.close-btn').click()
+
+            welcome.get_by_role('button', name=re.compile('பணம் செலுத்துதல்')).click()
+            account_screen = page.locator('#account-screen')
+            expect(account_screen.locator('.screen-title')).to_contain_text(tamil)
+            expect(account_screen.get_by_label('கணக்கு எண்', exact=True)).to_have_attribute('placeholder', tamil)
+            account_holder = account_screen.get_by_label('கணக்குதாரர் பெயர்', exact=True)
+            expect(account_holder).to_have_attribute('placeholder', tamil)
+
+            account_screen.get_by_role('button', name=tamil).filter(has=page.locator('.scan-icon')).click()
+            scanner = account_screen.locator('#scanner-section')
+            expect(scanner).to_be_visible()
+            expect(scanner.get_by_role('button', name=tamil)).to_have_count(2)
+            expect(scanner.locator('#scanner-video')).to_have_attribute('aria-label', tamil)
+            expect(scanner.locator('#scanner-status')).to_contain_text(tamil)
+            expect(scanner.locator('#scanner-status')).not_to_contain_text('Camera access was denied')
+            scanner.locator('button[onclick="stopScanner()"]').click()
+
+            account_screen.locator('#manual-barcode-input').fill('900000000001')
+            account_screen.locator('button[onclick="manualBarcodeLookup()"]').click()
+            expect(account_holder).to_have_value('Demo Savings')
+            expect(account_screen.locator('#account-number')).to_have_value('900000000001')
+            account_screen.locator('button[onclick="proceedToAmount()"]').click()
+
+            amount_screen = page.locator('#amount-screen')
+            expect(amount_screen.locator('.screen-title')).to_contain_text(tamil)
+            expect(amount_screen.locator('[data-input-method="text"]')).to_contain_text(tamil)
+            amount_screen.locator('[data-input-method="text"]').click()
+            expect(amount_screen.locator('#amount-text-input')).to_have_attribute('placeholder', tamil)
+            amount_screen.locator('#amount-text-input').fill('175.50')
+            amount_screen.locator('button[onclick="proceedToConfirmation()"]').click()
+
+            confirmation = page.locator('#confirmation-screen')
+            expect(confirmation.locator('.screen-title')).to_contain_text(tamil)
+            expect(confirmation.locator('#confirm-type')).to_have_text('பணம் செலுத்துதல்')
+            expect(confirmation.locator('#confirm-amount')).to_have_text(re.compile(r'^₹\s*175\.50?$'))
+            confirmation.locator('.checkbox-label').click()
+            with page.expect_response(
+                lambda response: response.url.endswith('/api/challan/create/') and response.status == 201,
+            ) as created:
+                confirmation.get_by_role('button', name='சலான் உருவாக்கு').click()
+            challan_number = created.value.json()['data']['challan_number']
+
+            receipt = page.locator('#challan-document')
+            expect(receipt.get_by_role('heading', name='வங்கி சலான் ரசீது')).to_be_visible()
+            expect(receipt).to_contain_text('பணம் செலுத்துதல்')
+            expect(receipt).to_contain_text('Demo Savings')
+            expect(receipt).to_contain_text('175.50')
+            expect(receipt).to_contain_text(challan_number)
+            expect(receipt).not_to_contain_text('Transaction Details')
+            expect(receipt.locator('.receipt-qr svg')).to_have_attribute('aria-label', tamil)
+
+            page.goto(f'{self.live_server_url}/local/transactions/', wait_until='domcontentloaded')
+            expect(page.locator('html')).to_have_attribute('lang', 'ta')
+            expect(page.get_by_role('heading', level=1)).to_contain_text(tamil)
+            row = page.locator('[data-history-row]').filter(has_text=challan_number)
+            expect(row).to_contain_text('பணம் செலுத்துதல்')
+            expect(row).to_contain_text('Demo Savings')
+            expect(row).to_contain_text('175.50')
+
+            page.goto(self.live_server_url, wait_until='domcontentloaded')
+            language_button.click()
+            page.locator('#language-select').select_option('en')
+            page.locator('#language-modal .close-btn').click()
+            expect(page.locator('html')).to_have_attribute('lang', 'en')
+            expect(welcome.get_by_role('heading', name='Welcome to Bank Challan Service')).to_be_visible()
+            page.reload(wait_until='domcontentloaded')
+            expect(page.locator('html')).to_have_attribute('lang', 'en')
+            welcome.locator('.saved-challan-details > summary').click()
+            welcome.get_by_label('Saved challan number').fill(challan_number)
+            welcome.get_by_role('button', name='Find Saved Challan').click()
+            expect(receipt.get_by_role('heading', name='Bank Challan Receipt')).to_be_visible()
+            expect(receipt).to_contain_text('Deposit')
+            expect(receipt).to_contain_text('Demo Savings')
+            expect(receipt).to_contain_text('175.50')
+            expect(receipt).to_contain_text(challan_number)
+
+        saved_transaction = Challan.objects.get(challan_number=challan_number).transaction
+        self.assertEqual(str(saved_transaction.amount), '175.50')
+        self.assertEqual(saved_transaction.transaction_type, 'deposit')
+        self.assertEqual(saved_transaction.account.account_number, '900000000001')
+
     @staticmethod
     def capture(page, name):
         output_dir = os.environ.get('DEMO_SCREENSHOTS_DIR')

@@ -81,5 +81,5 @@ python manage.py test tests.browser_demo
 
 - Deposits and withdrawals against synthetic balances, with a confirmation screen and a server-generated challan reference.
 - Scan a saved challan's QR code or a sample account barcode from the account screen. The manual lookup field is available without camera access.
-- Keypad and text entry. Voice input depends on browser support and microphone permission. Language selection covers parts of the interface and voice guidance.
+- The language selector switches the interface, messages, receipt and transaction history between English and Tamil. The browser remembers the choice. Keypad and text entry are available, and voice input depends on browser support and microphone permission.
 - Browser printing. Where available, choose **Save as PDF** in the print dialog. Dedicated banking hardware and real bank integration are outside the prototype scope.

@@ -1316,6 +1316,21 @@ body.accessibility-reduced-motion *::after {
 }
 
 @media (max-width: 480px) {
+    html[lang="ta"] .screen-header {
+        flex-wrap: wrap;
+    }
+
+    html[lang="ta"] .screen-title,
+    html[lang="ta"] .transaction-summary h3,
+    html[lang="ta"] .checkbox-label > span:last-child {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    html[lang="ta"] .checkbox-label .checkmark {
+        flex-shrink: 0;
+    }
+
     .main-content {
         padding: var(--spacing-md);
     }

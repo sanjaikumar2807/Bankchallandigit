@@ -104,7 +104,7 @@ Verified locally for the submission draft with Python 3.14.2 and Django 5.2.20:
 
 ## Limitations and future work
 
-The application is a prototype for synthetic data. It does not connect to a core banking system, authorize real transactions, or depend on a physical barcode scanner or thermal printer. Receipt printing uses the browser's print dialog. Browser support and permissions affect speech recognition, and localization covers selected controls rather than the full interface. Future work could include device integration, full localization, and a formal security review for authenticated access and real-world deployment.
+The application is a prototype for synthetic data. It does not connect to a core banking system, authorize real transactions, or depend on a physical barcode scanner or thermal printer. Receipt printing uses the browser's print dialog. The interface, receipt and transaction history support English and Tamil. Browser support and permissions affect speech recognition. Future work could include device integration and a formal security review for authenticated access and real-world deployment.
 
 ### Moving from a live demo to a bank pilot
 

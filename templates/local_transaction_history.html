@@ -4,33 +4,34 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Transaction History | Bank Challan Machine</title>
+    <title data-i18n="Transaction History | Bank Challan Machine">Transaction History | Bank Challan Machine</title>
     <link rel="stylesheet" href="{% static 'css/transaction-history.css' %}">
+    <script src="{% static 'js/localization.js' %}" defer></script>
     <script src="{% static 'js/transaction-history.js' %}" defer></script>
 </head>
 <body>
     <main class="history-page">
-        <a class="back-link" href="{% url 'home' %}">← Back to website</a>
+        <a class="back-link" href="{% url 'home' %}" data-i18n="← Back to website">← Back to website</a>
         <header class="history-header">
             <div>
-                <h1>Transaction History</h1>
-                <p>Latest {{ history_limit }} saved demo challans. Time is shown in IST.</p>
+                <h1 data-i18n="Transaction History">Transaction History</h1>
+                <p id="history-description" data-limit="{{ history_limit }}">Latest {{ history_limit }} saved demo challans. Time is shown in IST.</p>
             </div>
-            <a class="refresh-button" id="history-refresh" href="{% url 'local_transaction_history' %}">Refresh</a>
+            <a class="refresh-button" id="history-refresh" href="{% url 'local_transaction_history' %}" data-i18n="Refresh">Refresh</a>
         </header>
 
-        <p id="history-sync-status" class="history-sync" role="status">Refreshes automatically every 3 seconds.</p>
-        <div class="table-scroll" role="region" tabindex="0" aria-label="Saved transaction details">
+        <p id="history-sync-status" class="history-sync" role="status" data-i18n="Refreshes automatically every 3 seconds.">Refreshes automatically every 3 seconds.</p>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Saved transaction details" data-i18n-aria-label="Saved transaction details">
             <table class="history-table">
                 <thead>
                     <tr>
-                        <th scope="col">Date and time</th>
-                        <th scope="col">Type</th>
-                        <th scope="col" class="amount">Amount</th>
-                        <th scope="col">Demo account</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Challan No.</th>
-                        <th scope="col">Transaction ID</th>
+                        <th scope="col" data-i18n="Date and time">Date and time</th>
+                        <th scope="col" data-i18n="Type">Type</th>
+                        <th scope="col" class="amount" data-i18n="Amount">Amount</th>
+                        <th scope="col" data-i18n="Demo account">Demo account</th>
+                        <th scope="col" data-i18n="Status">Status</th>
+                        <th scope="col" data-i18n="Challan No.">Challan No.</th>
+                        <th scope="col" data-i18n="Transaction ID">Transaction ID</th>
                     </tr>
                 </thead>
                 <tbody id="history-rows" data-source="{% url 'local_transaction_history_rows' %}">
@@ -38,7 +39,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="history-note">A challan appears here after the transaction is saved. Rejected withdrawals do not create challans.</p>
+        <p class="history-note" data-i18n="A challan appears here after the transaction is saved. Rejected withdrawals do not create challans.">A challan appears here after the transaction is saved. Rejected withdrawals do not create challans.</p>
     </main>
 </body>
 </html>

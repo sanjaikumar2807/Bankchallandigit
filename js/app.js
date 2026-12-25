@@ -1,6 +1,21 @@
 // Bank Challan Machine - Main Application JavaScript
 
 const WELCOME_MESSAGE = 'Welcome to Bank Challan Service. Please select a transaction type to begin.';
+const TRANSACTION_LABELS = { deposit: 'Deposit', withdrawal: 'Withdrawal', transfer: 'Transfer' };
+const ACCOUNT_TYPE_LABELS = {
+    savings: 'Savings', current: 'Current', fixed_deposit: 'Fixed Deposit', recurring_deposit: 'Recurring Deposit'
+};
+
+function translateChallanText(source, parameters) {
+    return window.challanI18n?.t(source, parameters) ?? source;
+}
+
+function setChallanText(element, source, parameters) {
+    element.dataset.i18n = source;
+    if (parameters) element.dataset.i18nParams = JSON.stringify(parameters);
+    else delete element.dataset.i18nParams;
+    element.textContent = translateChallanText(source, parameters);
+}
 
 function escapeChallanText(value) {
     return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -36,6 +51,10 @@ class ChallanApp {
     detectApiBaseUrl() {
         // Only the standalone page needs to point to a separate Django server.
         return document.body?.dataset.apiBaseUrl || '/api';
+    }
+
+    get locale() {
+        return this.currentLanguage === 'ta' ? 'ta-IN' : 'en-IN';
     }
     
     initializeApp() {
@@ -218,7 +237,7 @@ class ChallanApp {
                 minute: '2-digit',
                 hour12: false
             };
-            datetimeElement.textContent = now.toLocaleString('en-IN', options);
+            datetimeElement.textContent = now.toLocaleString(this.locale, options);
         }
     }
     
@@ -240,7 +259,8 @@ class ChallanApp {
         if (sessionElement) {
             const minutes = Math.floor(this.sessionTimer / 60);
             const seconds = this.sessionTimer % 60;
-            sessionElement.textContent = `Session: ${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            const time = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            setChallanText(sessionElement, 'Session: {time}', { time });
         }
     }
     
@@ -260,9 +280,10 @@ class ChallanApp {
     showSessionWarning() {
         // Show warning when less than 30 seconds remaining
         if (this.sessionTimer === 30 || this.sessionTimer === 10) {
-            this.showNotification(`Session expiring in ${this.sessionTimer} seconds`, 'warning');
+            const parameters = { seconds: this.sessionTimer };
+            this.showNotification('Session expiring in {seconds} seconds', 'warning', parameters);
             if (this.voiceEnabled) {
-                this.speakText(`Session expiring in ${this.sessionTimer} seconds`);
+                this.speakText('Session expiring in {seconds} seconds', parameters);
             }
         }
     }
@@ -366,11 +387,9 @@ class ChallanApp {
         this.showScreen('account-screen');
 
         // Voice feedback
-        const typeNames = {
-            'deposit': 'deposit',
-            'withdrawal': 'withdrawal'
-        };
-        this.speakText(`You selected ${typeNames[type]}. Please enter your account number.`);
+        this.speakText('You selected {type}. Please enter your account number.', {
+            type: this.currentLanguage === 'ta' ? translateChallanText(TRANSACTION_LABELS[type]) : type
+        });
     }
     
     proceedToAmount() {
@@ -505,10 +524,10 @@ class ChallanApp {
         this.speakText('Please confirm your transaction details.');
     }
     
-    populateConfirmationDetails() {
+    populateConfirmationDetails({ resetConfirmation = true } = {}) {
         // Update confirmation screen with transaction details
         const confirmCheckbox = document.getElementById('confirm-checkbox');
-        if (confirmCheckbox) confirmCheckbox.checked = false;
+        if (resetConfirmation && confirmCheckbox) confirmCheckbox.checked = false;
 
         const typeElement = document.getElementById('confirm-type');
         const accountElement = document.getElementById('confirm-account');
@@ -517,11 +536,7 @@ class ChallanApp {
         const datetimeElement = document.getElementById('confirm-datetime');
         
         if (typeElement) {
-            const typeNames = {
-                'deposit': 'Deposit',
-                'withdrawal': 'Withdrawal'
-            };
-            typeElement.textContent = typeNames[this.transactionData.type] || '-';
+            typeElement.textContent = translateChallanText(TRANSACTION_LABELS[this.transactionData.type] || '-');
         }
         
         if (accountElement) {
@@ -544,7 +559,7 @@ class ChallanApp {
         
         if (datetimeElement) {
             const date = new Date(this.transactionData.timestamp);
-            datetimeElement.textContent = date.toLocaleString('en-IN');
+            datetimeElement.textContent = date.toLocaleString(this.locale);
         }
     }
     
@@ -576,9 +591,10 @@ class ChallanApp {
         overlay.innerHTML = `
             <div class="loading-spinner-container">
                 <div class="loading-spinner"></div>
-                <p class="loading-message">${message}</p>
+                <p class="loading-message"></p>
             </div>
         `;
+        setChallanText(overlay.querySelector('.loading-message'), message);
         document.body.appendChild(overlay);
     }
     
@@ -615,7 +631,8 @@ class ChallanApp {
         if (badge) {
             badge.style.display = 'inline-flex';
             badge.className = 'account-lookup-badge loading';
-            badge.innerHTML = '<span>⏳</span> <span>Looking up customer details...</span>';
+            badge.innerHTML = '<span>⏳</span> <span></span>';
+            setChallanText(badge.lastElementChild, 'Looking up customer details...');
         }
         
         try {
@@ -647,24 +664,26 @@ class ChallanApp {
                 
                 // Display success badge
                 if (badge) {
-                    const typeDisplay = customer.account_type ? customer.account_type.toUpperCase() : 'SAVINGS';
-                    const balanceDisplay = (customer.balance !== undefined) 
-                        ? ` &bull; Balance: ₹${Number(customer.balance).toLocaleString('en-IN')}` 
+                    const typeDisplay = ACCOUNT_TYPE_LABELS[customer.account_type] || 'Savings';
+                    const balanceDisplay = customer.balance !== undefined
+                        ? ` &bull; <span data-i18n="Balance">${translateChallanText('Balance')}</span>: ₹${Number(customer.balance).toLocaleString('en-IN')}`
                         : '';
                     badge.className = 'account-lookup-badge success';
-                    badge.innerHTML = `<span>✓</span> <span><strong>${escapeChallanText(customer.account_holder_name)}</strong> (${escapeChallanText(typeDisplay)}${balanceDisplay})</span>`;
+                    badge.innerHTML = `<span>✓</span> <span><strong>${escapeChallanText(customer.account_holder_name)}</strong>
+                        (<span data-i18n="${typeDisplay}">${translateChallanText(typeDisplay)}</span>${balanceDisplay})</span>`;
                 }
                 
-                this.showNotification(`Account verified: ${customer.account_holder_name}`, 'success');
+                this.showNotification('Account verified: {name}', 'success', { name: customer.account_holder_name });
                 if (this.voiceEnabled) {
-                    this.speakText(`Customer ${customer.account_holder_name} verified`);
+                    this.speakText('Customer {name} verified', { name: customer.account_holder_name });
                 }
                 return customer;
             } else {
                 // If not in database, give user clear feedback
                 if (badge) {
                     badge.className = 'account-lookup-badge warning';
-                    badge.innerHTML = `<span>ℹ</span> <span>New account number. Please enter account holder name.</span>`;
+                    badge.innerHTML = '<span>ℹ</span> <span></span>';
+                    setChallanText(badge.lastElementChild, 'New account number. Please enter account holder name.');
                 }
                 return null;
             }
@@ -707,7 +726,7 @@ class ChallanApp {
                 this.speakText('Customer details found successfully.');
                 return result;
             } else {
-                this.showNotification(result.error || 'Barcode not found', 'error');
+                this.showNotification(this.getApiErrorMessage(result.error, 'Barcode not found'), 'error');
                 this.speakText('Barcode not found. Please try again.');
                 return null;
             }
@@ -801,8 +820,9 @@ class ChallanApp {
                 this.showNotification('Challan generated successfully!', 'success');
                 this.speakText('Challan generated successfully. You can now print or save your challan as a PDF.');
             } else {
-                this.showNotification(result.error || 'Failed to generate challan', 'error');
-                this.speakText('Failed to generate challan. ' + (result.error || ''));
+                const reason = this.getApiErrorMessage(result.error, 'Failed to generate challan');
+                this.showNotification(reason, 'error');
+                this.speakText(reason);
             }
         } catch (error) {
             this.hideLoadingSpinner();
@@ -856,6 +876,7 @@ class ChallanApp {
         
         const txn = apiData.transaction || {};
         const acct = apiData.account || {};
+        const label = (source) => escapeChallanText(translateChallanText(source));
         const challanNumber = escapeChallanText(apiData.challan_number);
         const barcodeReference = apiData.barcode_number || apiData.challan_number;
         const formattedAccount = (acct.account_number || this.transactionData.accountNumber)
@@ -868,65 +889,65 @@ class ChallanApp {
         const challanHTML = `
             <div class="challan-header">
                 <div class="bank-info">
-                    <h2>Bank Challan Receipt</h2>
-                    <p>Academic Prototype · Simulated Transaction</p>
+                    <h2>${label('Bank Challan Receipt')}</h2>
+                    <p>${label('Academic Prototype · Simulated Transaction')}</p>
                 </div>
                 <div class="challan-number">
-                    <p>Challan No: ${challanNumber}</p>
-                    <p class="barcode-ref">Lookup reference: ${escapeChallanText(barcodeReference)}</p>
+                    <p>${label('Challan No:')} ${challanNumber}</p>
+                    <p class="barcode-ref">${label('Lookup reference:')} ${escapeChallanText(barcodeReference)}</p>
                 </div>
             </div>
             
             <div class="challan-details">
                 <div class="section">
-                    <h3>Transaction Details</h3>
+                    <h3>${label('Transaction Details')}</h3>
                     <div class="detail-grid">
                         <div class="detail-item">
-                            <label>Transaction Type:</label>
-                            <span>${escapeChallanText(txn.type || this.transactionData.type)}</span>
+                            <label>${label('Transaction Type:')}</label>
+                            <span>${label(txn.type || TRANSACTION_LABELS[this.transactionData.type] || '—')}</span>
                         </div>
                         <div class="detail-item">
-                            <label>Transaction ID:</label>
-                            <span>${escapeChallanText(txn.transaction_id || 'N/A')}</span>
+                            <label>${label('Transaction ID:')}</label>
+                            <span>${txn.transaction_id ? escapeChallanText(txn.transaction_id) : label('N/A')}</span>
                         </div>
                         <div class="detail-item">
-                            <label>Date:</label>
+                            <label>${label('Date:')}</label>
                             <span>${escapeChallanText(txn.date || '—')}</span>
                         </div>
                         <div class="detail-item">
-                            <label>Time:</label>
+                            <label>${label('Time:')}</label>
                             <span>${escapeChallanText(txn.time || '—')}</span>
                         </div>
                     </div>
                 </div>
                 
                 <div class="section">
-                    <h3>Account Information</h3>
+                    <h3>${label('Account Information')}</h3>
                     <div class="detail-grid">
                         <div class="detail-item">
-                            <label>Account Number:</label>
+                            <label>${label('Account Number:')}</label>
                             <span>${escapeChallanText(formattedAccount)}</span>
                         </div>
                         <div class="detail-item">
-                            <label>Account Holder:</label>
+                            <label>${label('Account Holder:')}</label>
                             <span>${escapeChallanText(acct.account_holder_name || this.transactionData.accountHolderName)}</span>
                         </div>
                     </div>
                 </div>
                 
                 <div class="section amount-section">
-                    <h3>Amount Details</h3>
+                    <h3>${label('Amount Details')}</h3>
                     <div class="amount-breakdown">
                         <div class="amount-row">
-                            <label>Principal Amount:</label>
+                            <label>${label('Principal Amount:')}</label>
                             <span>₹${amount}</span>
                         </div>
                         <div class="amount-row">
-                            <label>Processing Fee:</label>
+                            <label>${label('Processing Fee:')}</label>
                             <span>₹0.00</span>
                         </div>
                         <div class="amount-row total">
-                            <label>Total Amount:</label>
+                            <label>${label('Total Amount:')}</label>
                             <span>₹${amount}</span>
                         </div>
                     </div>
@@ -936,7 +957,7 @@ class ChallanApp {
             <div class="challan-footer">
                 <div class="receipt-qr" id="challan-qr"></div>
                 <div class="verification-info">
-                    <p>Demo receipt for academic evaluation only.</p>
+                    <p>${label('Demo receipt for academic evaluation only.')}</p>
                 </div>
             </div>
         `;
@@ -947,7 +968,7 @@ class ChallanApp {
             try {
                 const qr = new window.ZXingBrowser.BrowserQRCodeSvgWriter().write(barcodeReference, 120, 120);
                 qr.setAttribute('role', 'img');
-                qr.setAttribute('aria-label', 'Challan lookup QR code');
+                qr.setAttribute('aria-label', translateChallanText('Challan lookup QR code'));
                 qr.style.backgroundColor = 'white';
                 qrContainer.appendChild(qr);
             } catch (error) {
@@ -966,6 +987,11 @@ class ChallanApp {
         this.speakText(WELCOME_MESSAGE);
     }
 
+    getApiErrorMessage(error, fallback) {
+        if (typeof error !== 'string' || !error) return fallback;
+        return this.currentLanguage === 'ta' && translateChallanText(error) === error ? fallback : error;
+    }
+
     updateVoiceControls() {
         const welcomeButton = document.getElementById('welcome-voice-button');
         if (welcomeButton) welcomeButton.hidden = !this.voiceEnabled;
@@ -976,12 +1002,12 @@ class ChallanApp {
         }
     }
     
-    speakText(text) {
+    speakText(text, parameters) {
         if (!this.voiceEnabled) return;
 
-        const spokenText = this.currentLanguage === 'ta' ? this.translateSpeech(text) : text;
+        const spokenText = translateChallanText(text, parameters);
         if (window.voiceSystem && window.voiceSystem.speak) {
-            window.voiceSystem.speak(spokenText, { language: this.currentLanguage === 'ta' ? 'ta-IN' : 'en-IN' });
+            window.voiceSystem.speak(spokenText, { language: this.locale });
             return;
         }
         
@@ -989,35 +1015,12 @@ class ChallanApp {
         window.speechSynthesis.cancel();
         
         const utterance = new SpeechSynthesisUtterance(spokenText);
-        utterance.lang = this.currentLanguage === 'ta' ? 'ta-IN' : 'en-IN';
+        utterance.lang = this.locale;
         utterance.rate = 0.9;
         utterance.pitch = 1;
         utterance.volume = 1;
         
         window.speechSynthesis.speak(utterance);
-    }
-
-    translateSpeech(text) {
-        const translations = {
-            [WELCOME_MESSAGE]: 'வங்கி சலான் சேவைக்கு வரவேற்கிறோம். தொடங்க ஒரு பரிவர்த்தனை வகையைத் தேர்ந்தெடுக்கவும்.',
-            'Please enter the amount using the keypad or voice input.': 'விசைப்பலகை அல்லது குரல் உள்ளீட்டைப் பயன்படுத்தி தொகையை உள்ளிடவும்.',
-            'Please confirm your transaction details.': 'உங்கள் பரிவர்த்தனை விவரங்களை உறுதிப்படுத்தவும்.',
-            'Challan generated successfully. You can now print or download your challan.': 'சலான் வெற்றிகரமாக உருவாக்கப்பட்டது. இப்போது சலானை அச்சிடலாம் அல்லது பதிவிறக்கலாம்.',
-            'Please say the amount clearly': 'தொகையைத் தெளிவாகக் கூறவும்.',
-            'Could not understand the amount. Please try again.': 'தொகையைப் புரிந்துகொள்ள முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'
-        };
-        if (translations[text]) return translations[text];
-        if (text.startsWith('You selected ')) {
-            const transaction = text.includes('Withdrawal') ? 'பணம் எடுத்தல்' : 'பணம் செலுத்தல்';
-            return `${transaction} தேர்ந்தெடுக்கப்பட்டது. உங்கள் கணக்கு எண்ணை உள்ளிடவும்.`;
-        }
-        if (text.startsWith('Amount set to ')) {
-            return `தொகை ${text.replace(/[^0-9]/g, '')} ரூபாய் என அமைக்கப்பட்டது.`;
-        }
-        if (text.startsWith('Session expiring in ')) {
-            return `அமர்வு ${text.replace(/[^0-9]/g, '')} விநாடிகளில் முடிவடைகிறது.`;
-        }
-        return text;
     }
 
     speakEnglishHelp() {
@@ -1061,8 +1064,8 @@ class ChallanApp {
             return num.toString();
         };
         
-        const words = numberToWords(number);
-        this.speakText(`${words} rupees`);
+        const amount = this.currentLanguage === 'ta' || !Number.isInteger(number) ? number : numberToWords(number);
+        this.speakText('{amount} rupees', { amount });
     }
     
     // Voice Input for Amount
@@ -1122,7 +1125,7 @@ class ChallanApp {
         
         voiceBtn.classList.add('listening');
         statusIndicator.classList.add('active');
-        statusText.textContent = 'Listening...';
+        setChallanText(statusText, 'Listening...');
         
         this.isListening = true;
         this.recognition.start();
@@ -1139,7 +1142,7 @@ class ChallanApp {
         
         if (voiceBtn) voiceBtn.classList.remove('listening');
         if (statusIndicator) statusIndicator.classList.remove('active');
-        if (statusText) statusText.textContent = 'Ready to listen';
+        if (statusText) setChallanText(statusText, 'Ready to listen');
         
         this.isListening = false;
         
@@ -1156,8 +1159,8 @@ class ChallanApp {
         
         if (amount > 0) {
             this.setAmount(amount);
-            this.showNotification(`Amount set: ₹${amount.toLocaleString('en-IN')}`, 'success');
-            this.speakText(`Amount set to ${amount} rupees`);
+            this.showNotification('Amount set: ₹{amount}', 'success', { amount: amount.toLocaleString('en-IN') });
+            this.speakText('Amount set to {amount} rupees', { amount });
         } else {
             this.showNotification('Could not understand the amount. Please try again.', 'warning');
             this.speakText('Could not understand the amount. Please try again.');
@@ -1225,7 +1228,7 @@ class ChallanApp {
         }
     }
     
-    showNotification(message, type = 'info') {
+    showNotification(message, type = 'info', parameters) {
         document.querySelector('.notification')?.remove();
         // Create notification element
         const notification = document.createElement('div');
@@ -1234,10 +1237,12 @@ class ChallanApp {
         notification.innerHTML = `
             <div class="notification-content">
                 <span class="notification-message"></span>
-                <button class="notification-close" type="button" aria-label="Dismiss notification" onclick="this.parentElement.parentElement.remove()">×</button>
+                <button class="notification-close" type="button"
+                    data-i18n-aria-label="Dismiss notification" aria-label="${translateChallanText('Dismiss notification')}"
+                    onclick="this.parentElement.parentElement.remove()">×</button>
             </div>
         `;
-        notification.querySelector('.notification-message').textContent = message;
+        setChallanText(notification.querySelector('.notification-message'), message, parameters);
         
         // Add to page
         document.body.appendChild(notification);
@@ -1294,21 +1299,21 @@ class ChallanApp {
     }
 
     changeLanguage(language) {
-        const translations = {
-            en: { language: 'Language', accessibility: 'Accessibility', chooseLanguage: 'Choose language', accessibilityOptions: 'Accessibility options', largeText: 'Large text', highContrast: 'High contrast', reducedMotion: 'Reduce motion', voiceGuidance: 'Voice guidance', englishHelp: 'Speak English help', hearWelcome: 'Hear welcome' },
-            ta: { language: 'மொழி', accessibility: 'அணுகல்தன்மை', chooseLanguage: 'மொழியைத் தேர்ந்தெடுக்கவும்', accessibilityOptions: 'அணுகல்தன்மை விருப்பங்கள்', largeText: 'பெரிய எழுத்து', highContrast: 'உயர் மாறுபாடு', reducedMotion: 'குறைந்த இயக்கம்', voiceGuidance: 'குரல் வழிகாட்டுதல்', englishHelp: 'ஆங்கில உதவியைப் பேசவும்', hearWelcome: 'வரவேற்பைக் கேளுங்கள்' }
-        };
-        if (!translations[language]) return;
+        if (language !== 'en' && language !== 'ta') return;
         this.currentLanguage = language;
-        document.documentElement.lang = language === 'ta' ? 'ta' : 'en';
-        document.querySelectorAll('[data-i18n]').forEach((element) => {
-            element.textContent = translations[language][element.dataset.i18n];
-        });
-        localStorage.setItem('language', language);
+        window.challanI18n.setLanguage(language);
+        this.updateDateTime();
+        this.updateSessionDisplay();
+        if (this.currentScreen === 'confirmation-screen') {
+            this.populateConfirmationDetails({ resetConfirmation: false });
+        }
+        if (this.lastApiResponse?.data?.challan_number) {
+            this.generateChallanContentFromApi(this.lastApiResponse.data);
+        }
         const select = document.getElementById('language-select');
         if (select) select.value = language;
         if (window.voiceSystem && window.voiceSystem.setLanguage) {
-            window.voiceSystem.setLanguage(language === 'ta' ? 'ta-IN' : 'en-IN');
+            window.voiceSystem.setLanguage(this.locale);
         }
     }
 
