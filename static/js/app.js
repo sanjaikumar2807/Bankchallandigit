@@ -1,13 +1,6 @@
 // Bank Challan Machine - Main Application JavaScript
 
-const GUIDANCE_MESSAGES = {
-    welcome: 'Welcome to Bank Challan Service. Please select a transaction type to begin.',
-    deposit: 'You selected Deposit. Please enter your account number.',
-    withdrawal: 'You selected Withdrawal. Please enter your account number.',
-    amount: 'Please enter the amount using the keypad or voice input.',
-    confirm: 'Please confirm your transaction details.',
-    receipt: 'Challan generated successfully. You can now print or save your challan as a PDF.'
-};
+const WELCOME_MESSAGE = 'Welcome to Bank Challan Service. Please select a transaction type to begin.';
 
 function escapeChallanText(value) {
     return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -105,7 +98,7 @@ class ChallanApp {
             button.addEventListener('click', () => this.setInputMethod(button.dataset.inputMethod));
         });
 
-        document.getElementById('welcome-voice-button')?.addEventListener('click', () => this.speakWelcome(true));
+        document.getElementById('welcome-voice-button')?.addEventListener('click', () => this.speakWelcome());
 
         const savedChallanLookup = document.getElementById('saved-challan-lookup');
         if (savedChallanLookup) {
@@ -330,7 +323,6 @@ class ChallanApp {
     
     // Screen Management
     showScreen(screenId) {
-        window.voiceSystem?.stopSpeaking();
         if (screenId !== 'account-screen') window.stopScanner?.();
 
         // Hide all screens
@@ -358,15 +350,12 @@ class ChallanApp {
                 break;
             case 'account-screen':
                 document.getElementById('account-number').focus();
-                this.playGuidance(this.transactionData.type);
                 break;
             case 'amount-screen':
                 this.resetAmountInput();
-                this.playGuidance('amount');
                 break;
             case 'confirmation-screen':
                 this.populateConfirmationDetails();
-                this.playGuidance('confirm');
                 break;
         }
     }
@@ -375,6 +364,13 @@ class ChallanApp {
     selectTransactionType(type) {
         this.transactionData.type = type;
         this.showScreen('account-screen');
+
+        // Voice feedback
+        const typeNames = {
+            'deposit': 'deposit',
+            'withdrawal': 'withdrawal'
+        };
+        this.speakText(`You selected ${typeNames[type]}. Please enter your account number.`);
     }
     
     proceedToAmount() {
@@ -407,6 +403,7 @@ class ChallanApp {
         
         // Proceed to amount screen
         this.showScreen('amount-screen');
+        this.speakText('Please enter the amount using the keypad or voice input.');
     }
     
     // Amount Input Methods
@@ -505,6 +502,7 @@ class ChallanApp {
         
         // Show confirmation screen
         this.showScreen('confirmation-screen');
+        this.speakText('Please confirm your transaction details.');
     }
     
     populateConfirmationDetails() {
@@ -659,7 +657,7 @@ class ChallanApp {
                 
                 this.showNotification(`Account verified: ${customer.account_holder_name}`, 'success');
                 if (this.voiceEnabled) {
-                    this.speakText('Account verified.');
+                    this.speakText(`Customer ${customer.account_holder_name} verified`);
                 }
                 return customer;
             } else {
@@ -801,7 +799,7 @@ class ChallanApp {
             if (response.ok && result.success && result.data?.challan_number) {
                 this.showSavedReceipt(result);
                 this.showNotification('Challan generated successfully!', 'success');
-                this.playGuidance('receipt');
+                this.speakText('Challan generated successfully. You can now print or save your challan as a PDF.');
             } else {
                 this.showNotification(result.error || 'Failed to generate challan', 'error');
                 this.speakText('Failed to generate challan. ' + (result.error || ''));
@@ -960,33 +958,12 @@ class ChallanApp {
     
     // Voice System
     initializeVoice() {
-        this.voiceAvailable = Boolean(window.voiceSystem?.guidanceAudio
-            || (window.speechSynthesis && window.SpeechSynthesisUtterance));
+        this.voiceAvailable = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
         this.voiceEnabled = this.voiceAvailable;
     }
 
-    speakWelcome(requested = false) {
-        this.playGuidance('welcome', requested);
-    }
-
-    playGuidance(prompt, requested = false) {
-        const text = GUIDANCE_MESSAGES[prompt];
-        if (!this.voiceEnabled || !text) return;
-
-        const fallback = () => {
-            if (!this.speakText(text) && requested) {
-                this.showNotification('Voice playback is unavailable on this device.', 'warning');
-            }
-        };
-
-        const started = window.voiceSystem?.playPrompt(prompt, this.currentLanguage, (error) => {
-            if (error.name === 'NotAllowedError') {
-                if (requested) this.showNotification('Allow sound for this site, then tap Hear welcome again.', 'warning');
-                return;
-            }
-            fallback();
-        });
-        if (!started) fallback();
+    speakWelcome() {
+        this.speakText(WELCOME_MESSAGE);
     }
 
     updateVoiceControls() {
@@ -1000,13 +977,13 @@ class ChallanApp {
     }
     
     speakText(text) {
-        if (!this.voiceEnabled) return false;
+        if (!this.voiceEnabled) return;
 
         const spokenText = this.currentLanguage === 'ta' ? this.translateSpeech(text) : text;
         if (window.voiceSystem && window.voiceSystem.speak) {
-            return window.voiceSystem.speak(spokenText, { language: this.currentLanguage === 'ta' ? 'ta-IN' : 'en-IN' });
+            window.voiceSystem.speak(spokenText, { language: this.currentLanguage === 'ta' ? 'ta-IN' : 'en-IN' });
+            return;
         }
-        if (!window.speechSynthesis) return false;
         
         // Cancel any ongoing speech
         window.speechSynthesis.cancel();
@@ -1018,22 +995,22 @@ class ChallanApp {
         utterance.volume = 1;
         
         window.speechSynthesis.speak(utterance);
-        return true;
     }
 
     translateSpeech(text) {
         const translations = {
-            [GUIDANCE_MESSAGES.welcome]: 'வங்கி சலான் சேவைக்கு வரவேற்கிறோம். தொடங்க ஒரு பரிவர்த்தனை வகையைத் தேர்ந்தெடுக்கவும்.',
-            [GUIDANCE_MESSAGES.deposit]: 'பணம் செலுத்தல் தேர்ந்தெடுக்கப்பட்டது. உங்கள் கணக்கு எண்ணை உள்ளிடவும்.',
-            [GUIDANCE_MESSAGES.withdrawal]: 'பணம் எடுத்தல் தேர்ந்தெடுக்கப்பட்டது. உங்கள் கணக்கு எண்ணை உள்ளிடவும்.',
-            [GUIDANCE_MESSAGES.amount]: 'விசைப்பலகை அல்லது குரல் உள்ளீட்டைப் பயன்படுத்தி தொகையை உள்ளிடவும்.',
-            [GUIDANCE_MESSAGES.confirm]: 'உங்கள் பரிவர்த்தனை விவரங்களை உறுதிப்படுத்தவும்.',
-            [GUIDANCE_MESSAGES.receipt]: 'சலான் வெற்றிகரமாக உருவாக்கப்பட்டது. அதை அச்சிடலாம் அல்லது பி டி எப் ஆக சேமிக்கலாம்.',
-            'Account verified.': 'கணக்கு சரிபார்க்கப்பட்டது.',
+            [WELCOME_MESSAGE]: 'வங்கி சலான் சேவைக்கு வரவேற்கிறோம். தொடங்க ஒரு பரிவர்த்தனை வகையைத் தேர்ந்தெடுக்கவும்.',
+            'Please enter the amount using the keypad or voice input.': 'விசைப்பலகை அல்லது குரல் உள்ளீட்டைப் பயன்படுத்தி தொகையை உள்ளிடவும்.',
+            'Please confirm your transaction details.': 'உங்கள் பரிவர்த்தனை விவரங்களை உறுதிப்படுத்தவும்.',
+            'Challan generated successfully. You can now print or download your challan.': 'சலான் வெற்றிகரமாக உருவாக்கப்பட்டது. இப்போது சலானை அச்சிடலாம் அல்லது பதிவிறக்கலாம்.',
             'Please say the amount clearly': 'தொகையைத் தெளிவாகக் கூறவும்.',
             'Could not understand the amount. Please try again.': 'தொகையைப் புரிந்துகொள்ள முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'
         };
         if (translations[text]) return translations[text];
+        if (text.startsWith('You selected ')) {
+            const transaction = text.includes('Withdrawal') ? 'பணம் எடுத்தல்' : 'பணம் செலுத்தல்';
+            return `${transaction} தேர்ந்தெடுக்கப்பட்டது. உங்கள் கணக்கு எண்ணை உள்ளிடவும்.`;
+        }
         if (text.startsWith('Amount set to ')) {
             return `தொகை ${text.replace(/[^0-9]/g, '')} ரூபாய் என அமைக்கப்பட்டது.`;
         }
@@ -1057,11 +1034,6 @@ class ChallanApp {
     }
     
     speakNumber(number) {
-        if (this.currentLanguage === 'ta' || !Number.isInteger(number)) {
-            this.speakText(this.currentLanguage === 'ta' ? `${number} ரூபாய்` : `${number} rupees`);
-            return;
-        }
-
         const numberToWords = (num) => {
             const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
             const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -1347,10 +1319,7 @@ class ChallanApp {
         if (setting === 'voice') {
             this.voiceEnabled = enabled && this.voiceAvailable;
             this.updateVoiceControls();
-            if (!this.voiceEnabled) {
-                if (window.voiceSystem) window.voiceSystem.stopSpeaking();
-                else window.speechSynthesis?.cancel();
-            }
+            if (!this.voiceEnabled) window.speechSynthesis?.cancel();
         }
     }
 
@@ -1449,7 +1418,6 @@ function closePreferences(id) {
 
 function changeLanguage(language) {
     window.challanApp.changeLanguage(language);
-    if (window.challanApp.currentScreen === 'welcome-screen') window.challanApp.speakWelcome();
 }
 
 function updateAccessibility(setting, enabled) {

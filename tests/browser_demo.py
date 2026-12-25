@@ -1,5 +1,6 @@
 """Optional Chromium rehearsal against Django's isolated test database."""
 
+import json
 import os
 import re
 from io import StringIO
@@ -14,85 +15,64 @@ from challan.models import Challan, Transaction
 
 
 class SubmissionDemoTests(StaticLiveServerTestCase):
-    def test_welcome_audio_plays_on_load_when_autoplay_is_allowed(self):
+    def test_welcome_voice_on_first_load_and_with_browser_activation(self):
         with sync_playwright() as playwright, playwright.chromium.launch(
             channel=os.environ.get('DEMO_BROWSER_CHANNEL', 'chrome'),
-            args=['--autoplay-policy=no-user-gesture-required'],
         ) as browser:
-            page = browser.new_page()
-            page.add_init_script("Object.defineProperty(window, 'speechSynthesis', { value: undefined });")
-            page.goto(self.live_server_url, wait_until='domcontentloaded')
-            self.expect_guidance_playing(page, 'welcome-en')
-            expect(page.locator('#welcome-screen')).to_be_visible()
+            scenarios = (
+                {'language': 'en', 'enabled': True, 'requires_click': False},
+                {'language': 'ta', 'enabled': True, 'requires_click': True},
+                {'language': 'en', 'enabled': False, 'requires_click': False},
+            )
+            for scenario in scenarios:
+                with self.subTest(**scenario), browser.new_context(
+                    viewport={'width': 390, 'height': 844},
+                ) as context:
+                    page = context.new_page()
+                    page.add_init_script(f'const settings = {json.dumps(scenario)};\n' + """
+                        localStorage.setItem('language', settings.language);
+                        localStorage.setItem('accessibility-voice', String(settings.enabled));
+                        const speech = window.testSpeech = { attempts: [], spoken: [] };
+                        let activated = false;
+                        document.addEventListener('click', (event) => {
+                            if (event.isTrusted) activated = true;
+                        }, { capture: true });
+                        Object.defineProperty(window, 'speechSynthesis', { value: {
+                            getVoices() { return []; },
+                            cancel() {},
+                            speak(utterance) {
+                                const message = { text: utterance.text, language: utterance.lang };
+                                speech.attempts.push(message);
+                                if (settings.requires_click && !activated) {
+                                    utterance.onerror?.({ error: 'not-allowed' });
+                                    return;
+                                }
+                                speech.spoken.push(message);
+                                utterance.onstart?.();
+                                utterance.onend?.();
+                            }
+                        } });
+                    """)
+                    page.goto(self.live_server_url, wait_until='domcontentloaded')
+                    welcome_button = page.locator('#welcome-voice-button')
+                    if not scenario['enabled']:
+                        expect(welcome_button).to_be_hidden()
+                        self.assertEqual(page.evaluate('window.testSpeech.attempts'), [])
+                        continue
 
-    def test_tamil_guidance_plays_on_tap_and_follows_transaction(self):
-        with override_settings(DEBUG=True):
-            call_command('seed_demo_data', stdout=StringIO())
-
-        with sync_playwright() as playwright, playwright.chromium.launch(
-            channel=os.environ.get('DEMO_BROWSER_CHANNEL', 'chrome'),
-            args=['--autoplay-policy=document-user-activation-required'],
-        ) as browser:
-            page = browser.new_page(viewport={'width': 390, 'height': 844})
-            page.add_init_script('''
-                localStorage.setItem('language', 'ta');
-                Object.defineProperty(window, 'speechSynthesis', { value: undefined });
-                window.autoplayWasBlocked = false;
-                const play = HTMLMediaElement.prototype.play;
-                HTMLMediaElement.prototype.play = function () {
-                    return play.call(this).catch((error) => {
-                        if (error.name === 'NotAllowedError') window.autoplayWasBlocked = true;
-                        throw error;
-                    });
-                };
-            ''')
-            page.goto(self.live_server_url, wait_until='domcontentloaded')
-            welcome = page.locator('#welcome-voice-button')
-            expect(welcome).to_have_text('🔊 வரவேற்பைக் கேளுங்கள்')
-            page.wait_for_function('window.autoplayWasBlocked')
-            welcome.click()
-            self.expect_guidance_playing(page, 'welcome-ta')
-            expect(page.locator('#welcome-screen')).to_be_visible()
-
-            page.get_by_role('button', name=re.compile('Withdrawal')).click()
-            self.expect_guidance_playing(page, 'withdrawal-ta')
-            page.locator('#account-number').fill('900000000001')
-            expect(page.locator('#account-holder-name')).to_have_value('Demo Savings')
-            page.get_by_role('button', name='Continue to Amount').click()
-            self.expect_guidance_playing(page, 'amount-ta')
-            page.get_by_role('button', name='₹100', exact=True).click()
-            page.get_by_role('button', name='Continue to Confirmation').click()
-            self.expect_guidance_playing(page, 'confirm-ta')
-            page.locator('.checkbox-label').click()
-            with page.expect_response(
-                lambda response: response.url.endswith('/api/challan/create/') and response.status == 201,
-            ):
-                page.get_by_role('button', name='Generate Challan').click()
-            self.expect_guidance_playing(page, 'receipt-ta')
-
-            page.get_by_role('button', name=re.compile('New Transaction')).click()
-            self.expect_guidance_playing(page, 'welcome-ta')
-            page.locator('[aria-controls="accessibility-modal"]').click()
-            page.locator('#voice-toggle').uncheck()
-            expect(welcome).to_be_hidden()
-            self.assertTrue(page.locator('#guidance-audio').evaluate('(player) => player.paused'))
-            page.reload(wait_until='domcontentloaded')
-            expect(welcome).to_be_hidden()
-            expect(page.locator('#guidance-audio')).not_to_have_attribute('src', re.compile('.+'))
-
-    @staticmethod
-    def expect_guidance_playing(page, prompt):
-        page.wait_for_function(
-            """
-            (prompt) => {
-                const player = document.getElementById('guidance-audio');
-                return player.currentSrc && new URL(player.currentSrc).pathname.endsWith('/' + prompt + '.wav') &&
-                    player.duration > 0 && player.currentTime > 0.05 && !player.paused;
-            }
-            """,
-            arg=prompt,
-            timeout=15000,
-        )
+                    expect(welcome_button).to_be_visible()
+                    attempts = page.evaluate('window.testSpeech.attempts')
+                    self.assertEqual(len(attempts), 1)
+                    if scenario['requires_click']:
+                        self.assertEqual(attempts[0]['language'], 'ta-IN')
+                        self.assertIn('வரவேற்கிறோம்', attempts[0]['text'])
+                        self.assertEqual(page.evaluate('window.testSpeech.spoken'), [])
+                        welcome_button.click()
+                    else:
+                        self.assertEqual(attempts[0]['language'], 'en-IN')
+                        self.assertIn('Welcome to Bank Challan Service', attempts[0]['text'])
+                    self.assertEqual(page.evaluate('window.testSpeech.spoken'), attempts)
+                    expect(page.locator('#welcome-screen')).to_be_visible()
 
     def test_deposit_receipt_lookup_and_insufficient_balance(self):
         with override_settings(DEBUG=True):
