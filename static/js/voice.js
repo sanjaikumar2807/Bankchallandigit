@@ -1,10 +1,6 @@
 // Voice System for Bank Challan Machine
 
-const GUIDANCE_AUDIO_VERSION = '2';
-const PREFERRED_VOICE_NAMES = {
-    en: /\b(?:female|heera|zira|hazel|susan|samantha|karen|tessa|veena|neerja(?:neural)?)\b/i,
-    ta: /\b(?:male|valluvar(?:neural)?)\b/i
-};
+const GUIDANCE_AUDIO_VERSION = '3';
 
 class VoiceSystem {
     constructor() {
@@ -103,14 +99,11 @@ class VoiceSystem {
     }
 
     findPreferredVoice(language) {
+        const voices = this.synthesis.getVoices();
         const locale = language.toLowerCase();
         const base = locale.split('-')[0];
-        const voices = this.synthesis.getVoices()
-            .filter(voice => voice.lang.toLowerCase().split('-')[0] === base);
-        const namePattern = PREFERRED_VOICE_NAMES[base];
-        const preferred = namePattern ? voices.filter(voice => namePattern.test(voice.name)) : [];
-        const matchesLocale = voice => voice.lang.toLowerCase() === locale;
-        return preferred.find(matchesLocale) || preferred[0] || voices.find(matchesLocale) || voices[0];
+        return voices.find(voice => voice.lang.toLowerCase() === locale)
+            || voices.find(voice => voice.lang.toLowerCase().split('-')[0] === base);
     }
     
     // Text-to-Speech Methods
