@@ -1113,15 +1113,11 @@ class ChallanApp {
                 this.transactionData.accountNumber = clean;
                 this.transactionData.accountHolderName = customer.account_holder_name;
                 
-                // Display success badge
+                // Hide lookup badge once account details are populated
                 if (badge) {
-                    const typeDisplay = ACCOUNT_TYPE_LABELS[customer.account_type] || 'Savings';
-                    const balanceDisplay = customer.balance !== undefined
-                        ? ` &bull; <span data-i18n="Balance">${translateChallanText('Balance')}</span>: ₹${Number(customer.balance).toLocaleString('en-IN')}`
-                        : '';
-                    badge.className = 'account-lookup-badge success';
-                    badge.innerHTML = `<span>✓</span> <span><strong>${escapeChallanText(customer.account_holder_name)}</strong>
-                        (<span data-i18n="${typeDisplay}">${translateChallanText(typeDisplay)}</span>${balanceDisplay})</span>`;
+                    badge.textContent = '';
+                    badge.className = 'account-lookup-badge';
+                    badge.style.display = 'none';
                 }
                 
                 this.showNotification('Account verified: {name}', 'success', { name: customer.account_holder_name });
