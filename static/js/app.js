@@ -541,12 +541,6 @@ class ChallanApp {
         if (totalRsCell) totalRsCell.textContent = '0';
         if (totalPaiseCell) totalPaiseCell.textContent = '00';
 
-        const cashVoiceStatus = document.getElementById('cash-voice-status');
-        if (cashVoiceStatus) {
-            cashVoiceStatus.className = 'cash-voice-status';
-            setChallanText(cashVoiceStatus, 'Tip: Tap Speak Notes and say e.g. "500 1 note and 100 1 note"');
-        }
-
         this.transactionData.cashDetails = null;
         if (resetAmount) {
             this.transactionData.amount = 0;
@@ -1547,22 +1541,6 @@ class ChallanApp {
             this.startVoiceInput();
         }
     }
-
-    toggleCashDetailsVoiceInput() {
-        if (!this.recognition) {
-            this.initSpeechRecognition();
-        }
-
-        if (this.isListening && this._voiceTarget === 'cash-details') {
-            this.stopVoiceInput();
-        } else {
-            if (this.isListening) {
-                this.stopVoiceInput();
-            }
-            this._voiceTarget = 'cash-details';
-            this.startVoiceInput();
-        }
-    }
     
     initSpeechRecognition() {
         if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -1581,19 +1559,10 @@ class ChallanApp {
                 if (!lastResult.isFinal) {
                     const interim = lastResult[0]?.transcript?.trim();
                     if (interim) {
-                        if (this._voiceTarget === 'cash-details') {
-                            const cashStatus = document.getElementById('cash-voice-status');
-                            if (cashStatus) {
-                                cashStatus.removeAttribute('data-i18n');
-                                cashStatus.className = 'cash-voice-status listening';
-                                cashStatus.textContent = `"${interim}"`;
-                            }
-                        } else {
-                            const statusText = document.querySelector('#voice-status .status-text');
-                            if (statusText) {
-                                statusText.removeAttribute('data-i18n');
-                                statusText.textContent = `"${interim}"`;
-                            }
+                        const statusText = document.querySelector('#voice-status .status-text');
+                        if (statusText) {
+                            statusText.removeAttribute('data-i18n');
+                            statusText.textContent = `"${interim}"`;
                         }
                     }
                     return;
@@ -1604,11 +1573,7 @@ class ChallanApp {
                     const transcript = lastResult[i]?.transcript?.trim();
                     if (transcript) alternatives.push(transcript);
                 }
-                if (this._voiceTarget === 'cash-details') {
-                    this.processCashDetailsVoiceInput(alternatives);
-                } else {
-                    this.processVoiceInput(alternatives);
-                }
+                this.processVoiceInput(alternatives);
             };
             
             this.recognition.onerror = (event) => {
@@ -1637,24 +1602,14 @@ class ChallanApp {
         window.speechSynthesis?.cancel();
         this.cancelAmountSpeechTimers();
 
-        if (this._voiceTarget === 'cash-details') {
-            const cashBtn = document.getElementById('cash-voice-btn');
-            const cashStatus = document.getElementById('cash-voice-status');
-            if (cashBtn) cashBtn.classList.add('listening');
-            if (cashStatus) {
-                cashStatus.className = 'cash-voice-status listening';
-                setChallanText(cashStatus, 'Listening...');
-            }
-        } else {
-            const voiceBtn = document.getElementById('voice-btn');
-            const voiceStatus = document.getElementById('voice-status');
-            const statusIndicator = voiceStatus?.querySelector('.status-indicator');
-            const statusText = voiceStatus?.querySelector('.status-text');
-            
-            if (voiceBtn) voiceBtn.classList.add('listening');
-            if (statusIndicator) statusIndicator.classList.add('active');
-            if (statusText) setChallanText(statusText, 'Listening...');
-        }
+        const voiceBtn = document.getElementById('voice-btn');
+        const voiceStatus = document.getElementById('voice-status');
+        const statusIndicator = voiceStatus?.querySelector('.status-indicator');
+        const statusText = voiceStatus?.querySelector('.status-text');
+        
+        if (voiceBtn) voiceBtn.classList.add('listening');
+        if (statusIndicator) statusIndicator.classList.add('active');
+        if (statusText) setChallanText(statusText, 'Listening...');
         
         this.isListening = true;
         try {
@@ -1671,18 +1626,11 @@ class ChallanApp {
         const voiceStatus = document.getElementById('voice-status');
         const statusIndicator = voiceStatus?.querySelector('.status-indicator');
         const statusText = voiceStatus?.querySelector('.status-text');
-        const cashBtn = document.getElementById('cash-voice-btn');
-        const cashStatus = document.getElementById('cash-voice-status');
         
         if (voiceBtn) voiceBtn.classList.remove('listening');
         if (statusIndicator) statusIndicator.classList.remove('active');
-        if (statusText && this.isListening && this._voiceTarget === 'amount' && !statusText.textContent.startsWith('₹')) {
+        if (statusText && this.isListening && !statusText.textContent.startsWith('₹')) {
             setChallanText(statusText, 'Ready to listen');
-        }
-        if (cashBtn) cashBtn.classList.remove('listening');
-        if (cashStatus && this.isListening && this._voiceTarget === 'cash-details' && !cashStatus.classList.contains('success')) {
-            cashStatus.className = 'cash-voice-status';
-            setChallanText(cashStatus, 'Tip: Tap Speak Notes and say e.g. "500 1 note and 100 1 note"');
         }
         
         const wasListening = this.isListening;
@@ -2451,10 +2399,6 @@ function speakEnglishHelp() {
 
 function toggleVoiceInput() {
     window.challanApp.toggleVoiceInput();
-}
-
-function toggleCashDetailsVoiceInput() {
-    window.challanApp.toggleCashDetailsVoiceInput();
 }
 
 // Modal close on outside click
