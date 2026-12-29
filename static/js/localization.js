@@ -84,7 +84,7 @@
         "Close help dialog": "உதவிச் சாளரத்தை மூடு",
         "How to Use": "பயன்படுத்தும் முறை",
         "Select Deposit or Withdrawal.": "பணம் செலுத்துதல் அல்லது பணம் எடுத்தல் என்பதைத் தேர்ந்தெடுக்கவும்.",
-        "Enter a sample account number or select Scan to look up a barcode.": "மாதிரிக் கணக்கு எண்ணை உள்ளிடவும் அல்லது ஸ்கேன் மூலம் பட்டைக்குறியீட்டைப் படிக்கவும்.",
+        "Enter an account number or select Scan to look up a barcode.": "கணக்கு எண்ணை உள்ளிடவும் அல்லது ஸ்கேன் மூலம் பட்டைக்குறியீட்டைப் படிக்கவும்.",
         "Enter an amount using the keypad, text field, or voice when supported.": "எண் விசைப்பலகை அல்லது உரைப் புலம் மூலம் தொகையை உள்ளிடவும். ஆதரவு இருந்தால் குரலையும் பயன்படுத்தலாம்.",
         "Confirm details and generate challan": "விவரங்களை உறுதிப்படுத்திச் சலானை உருவாக்கவும்",
         "Print the challan for your records": "உங்கள் பதிவுக்காகச் சலானை அச்சிடவும்",
