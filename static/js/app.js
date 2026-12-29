@@ -717,9 +717,11 @@ class ChallanApp {
     updateAvailableInputMethods(type = this.transactionData.type) {
         const isDeposit = type === 'deposit';
         const keypadBtn = document.getElementById('keypad-method-btn');
+        const voiceBtn = document.getElementById('voice-method-btn');
         const textBtn = document.getElementById('text-method-btn');
         const cashDetailsBtn = document.getElementById('cash-details-method-btn');
         if (keypadBtn) keypadBtn.hidden = isDeposit;
+        if (voiceBtn) voiceBtn.hidden = isDeposit;
         if (textBtn) textBtn.hidden = isDeposit;
         if (cashDetailsBtn) cashDetailsBtn.hidden = !isDeposit;
     }
@@ -769,7 +771,7 @@ class ChallanApp {
         // Proceed to amount screen
         this.showScreen('amount-screen');
         if (this.transactionData.type === 'deposit') {
-            this.speakText('Please enter the amount using cash details or voice input.');
+            this.speakText('Please enter the cash details.');
         } else {
             this.speakText('Please enter the amount using the keypad or voice input.');
         }
@@ -777,9 +779,9 @@ class ChallanApp {
     
     // Amount Input Methods
     setInputMethod(method) {
-        if (this.transactionData.type === 'deposit' && method !== 'cash-details' && method !== 'voice') {
+        if (this.transactionData.type === 'deposit') {
             method = 'cash-details';
-        } else if (this.transactionData.type !== 'deposit' && method === 'cash-details') {
+        } else if (method === 'cash-details') {
             method = 'keypad';
         }
 
