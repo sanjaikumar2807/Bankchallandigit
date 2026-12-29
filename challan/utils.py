@@ -21,12 +21,15 @@ def validate_account_number(account_number):
     return bool(re.fullmatch(r'[0-9]{12}', account_number.replace(' ', '')))
 
 
+MAX_TRANSACTION_AMOUNT = Decimal('1000000000')
+
+
 def parse_amount(amount):
     """Return a positive Decimal amount represented exactly in paise."""
-    invalid_amount = 'Invalid amount. Enter ₹0.01 to ₹10,00,000 with at most two decimal places.'
+    invalid_amount = 'Invalid amount. Enter ₹0.01 to ₹1,00,00,00,000 with at most two decimal places.'
     try:
         amount = Decimal(str(amount))
-        if amount.is_finite() and 0 < amount <= Decimal('1000000'):
+        if amount.is_finite() and 0 < amount <= MAX_TRANSACTION_AMOUNT:
             rounded = amount.quantize(Decimal('0.01'))
             if amount == rounded:
                 return rounded

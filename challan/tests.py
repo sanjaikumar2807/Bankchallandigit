@@ -174,15 +174,18 @@ class UtilsTests(TestCase):
     def test_validate_amount_valid(self):
         self.assertTrue(validate_amount('100'))
         self.assertTrue(validate_amount('1000.50'))
+        self.assertTrue(validate_amount('10000'))
         self.assertTrue(validate_amount('500000'))
         self.assertTrue(validate_amount('0.01'))
         self.assertTrue(validate_amount('1000000.00'))
+        self.assertTrue(validate_amount('10000000.00'))
+        self.assertTrue(validate_amount('1000000000.00'))
     
     def test_validate_amount_invalid(self):
         self.assertFalse(validate_amount('0'))
         self.assertFalse(validate_amount('-100'))
         self.assertFalse(validate_amount('abc'))
-        self.assertFalse(validate_amount('1000001'))  # Over limit
+        self.assertFalse(validate_amount('1000000001'))  # Over limit
         self.assertFalse(validate_amount('0.001'))  # Less than a paisa
         self.assertFalse(validate_amount('NaN'))
         self.assertFalse(validate_amount('Infinity'))
@@ -347,7 +350,7 @@ class ViewTests(TestCase):
             json.dumps({**valid, 'amount': True}),
             json.dumps({**valid, 'amount': 'NaN'}),
             json.dumps({**valid, 'amount': 500.001}),
-            json.dumps({**valid, 'amount': '1000000.01'}),
+            json.dumps({**valid, 'amount': '1000000000.01'}),
         ]
 
         for endpoint in ('/api/transaction/create/', '/api/challan/create/'):
@@ -616,3 +619,20 @@ class CashDetailsAPITests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertFalse(response.json()['success'])
+
+    def test_deposit_large_crore_amount_succeeds(self):
+        payload = {
+            'transaction_type': 'deposit',
+            'account_number': '123456789012',
+            'account_holder_name': 'Cash Test User',
+            'amount': 10000000,
+        }
+        response = self.client.post(
+            '/api/challan/create/',
+            data=json.dumps(payload),
+            content_type='application/json'
+        )
+        self.assertEqual(response.status_code, 201)
+        body = response.json()
+        self.assertTrue(body['success'])
+        self.assertEqual(body['data']['transaction']['amount'], 10000000.0)

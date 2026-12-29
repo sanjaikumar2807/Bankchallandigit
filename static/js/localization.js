@@ -56,6 +56,8 @@
         "\"One thousand rupees\"": "\"1000 ரூபாய்\"",
         "\"Five hundred\"": "\"500 ரூபாய்\"",
         "\"Two thousand five hundred\"": "\"2500 ரூபாய்\"",
+        "\"Ten thousand rupees\"": "\"10,000 ரூபாய் (Ten thousand)\"",
+        "\"One crore\"": "\"1 கோடி ரூபாய் (One crore)\"",
         "Enter amount in rupees": "தொகையை ரூபாயில் உள்ளிடவும்",
         "Type e.g. five hundred or 500": "எ.கா. five hundred அல்லது 500 என உள்ளிடவும்",
         "Type amount in words (e.g. \"five hundred\") or numbers (e.g. 500)": "தொகையை ஆங்கில எழுத்தில் (எ.கா. \"five hundred\") அல்லது எண்ணில் (எ.கா. 500) உள்ளிடவும்",

@@ -1,6 +1,7 @@
 // Bank Challan Machine - Main Application JavaScript
 
 const WELCOME_MESSAGE = 'Welcome to Bank Challan Service. Please select a transaction type to begin.';
+const MAX_TRANSACTION_AMOUNT = 1000000000;
 const TRANSACTION_LABELS = { deposit: 'Deposit', withdrawal: 'Withdrawal', transfer: 'Transfer' };
 const ACCOUNT_TYPE_LABELS = {
     savings: 'Savings', current: 'Current', fixed_deposit: 'Fixed Deposit', recurring_deposit: 'Recurring Deposit'
@@ -243,10 +244,10 @@ class ChallanApp {
         }
 
         const rounded = Number(parsed.toFixed(2));
-        if (!(rounded > 0 && rounded <= 1000000)) {
+        if (!(rounded > 0 && rounded <= MAX_TRANSACTION_AMOUNT)) {
             this.transactionData.amount = 0;
             this.updateAmountDisplay(this.transactionData.amount, false);
-            this.setTextAmountHint('error', 'Enter ₹0.01 to ₹10,00,000 with up to two decimal places.');
+            this.setTextAmountHint('error', 'Enter ₹0.01 to ₹1,00,00,00,000 with up to two decimal places.');
             return;
         }
 
@@ -350,7 +351,7 @@ class ChallanApp {
             const unitValue = inputId.startsWith('denom-')
                 ? parseInt(inputId.replace('denom-', ''), 10)
                 : 1;
-            if (this.transactionData.amount + (unitValue * delta) > 1000000) {
+            if (this.transactionData.amount + (unitValue * delta) > MAX_TRANSACTION_AMOUNT) {
                 this.showNotification('Maximum amount exceeded', 'warning');
                 return;
             }
@@ -636,13 +637,13 @@ class ChallanApp {
         const newAmount = currentAmount + digit;
         
         // Prevent amount from being too large
-        if (parseInt(newAmount) > 999999) {
+        if (parseInt(newAmount, 10) > MAX_TRANSACTION_AMOUNT) {
             this.showNotification('Maximum amount exceeded', 'warning');
             return;
         }
         
         this.transactionData.cashDetails = null;
-        this.transactionData.amount = parseInt(newAmount);
+        this.transactionData.amount = parseInt(newAmount, 10);
         this.updateAmountDisplay(this.transactionData.amount);
         
         // Voice feedback for large amounts
@@ -651,12 +652,12 @@ class ChallanApp {
         }
     }
     
-    setAmount(amount) {
+    setAmount(amount, { announce = true } = {}) {
         this.transactionData.cashDetails = null;
         this.transactionData.amount = amount;
         this.updateAmountDisplay(amount);
         
-        if (this.voiceEnabled) {
+        if (announce && this.voiceEnabled) {
             this.speakNumber(amount);
         }
     }
@@ -697,8 +698,8 @@ class ChallanApp {
     
     proceedToConfirmation() {
         const amount = this.transactionData.amount;
-        if (!(amount > 0 && amount <= 1000000)) {
-            this.showNotification('Enter ₹0.01 to ₹10,00,000 with up to two decimal places.', 'error');
+        if (!(amount > 0 && amount <= MAX_TRANSACTION_AMOUNT)) {
+            this.showNotification('Enter ₹0.01 to ₹1,00,00,00,000 with up to two decimal places.', 'error');
             this.shakeElement('amount-display');
             return;
         }
@@ -1307,12 +1308,12 @@ class ChallanApp {
         window.speechSynthesis.speak(utterance);
     }
     
-    speakNumber(number) {
+    formatNumberForSpeech(number) {
         const numberToWords = (num) => {
             const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
             const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
             const teens = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
-            
+
             if (num === 0) return 'zero';
             if (num < 10) return ones[num];
             if (num < 20) return teens[num - 10];
@@ -1331,19 +1332,28 @@ class ChallanApp {
                 const remainder = num % 1000;
                 return numberToWords(thousand) + ' thousand' + (remainder ? ' ' + numberToWords(remainder) : '');
             }
-            
-            return num.toString();
+            if (num < 10000000) {
+                const lakh = Math.floor(num / 100000);
+                const remainder = num % 100000;
+                return numberToWords(lakh) + ' lakh' + (remainder ? ' ' + numberToWords(remainder) : '');
+            }
+            const crore = Math.floor(num / 10000000);
+            const remainder = num % 10000000;
+            return numberToWords(crore) + ' crore' + (remainder ? ' ' + numberToWords(remainder) : '');
         };
-        
-        const amount = this.currentLanguage === 'ta' || !Number.isInteger(number) ? number : numberToWords(number);
+
+        return this.currentLanguage === 'ta' || !Number.isInteger(number)
+            ? number.toLocaleString('en-IN')
+            : numberToWords(number);
+    }
+
+    speakNumber(number) {
+        const amount = this.formatNumberForSpeech(number);
         this.speakText('{amount} rupees', { amount });
     }
     
     // Voice Input for Amount
     toggleVoiceInput() {
-        const voiceBtn = document.getElementById('voice-btn');
-        const voiceStatus = document.getElementById('voice-status');
-        
         if (!this.recognition) {
             this.initSpeechRecognition();
         }
@@ -1361,22 +1371,42 @@ class ChallanApp {
             this.recognition = new SpeechRecognition();
             
             this.recognition.continuous = false;
-            this.recognition.interimResults = false;
+            this.recognition.interimResults = true;
+            this.recognition.maxAlternatives = 5;
             this.recognition.lang = 'en-IN';
             
             this.recognition.onresult = (event) => {
-                const transcript = event.results[0][0].transcript;
-                this.processVoiceInput(transcript);
+                const lastResult = event.results[event.results.length - 1];
+                if (!lastResult) return;
+
+                if (!lastResult.isFinal) {
+                    const interim = lastResult[0]?.transcript?.trim();
+                    const statusText = document.querySelector('#voice-status .status-text');
+                    if (interim && statusText) {
+                        statusText.removeAttribute('data-i18n');
+                        statusText.textContent = `"${interim}"`;
+                    }
+                    return;
+                }
+
+                const alternatives = [];
+                for (let i = 0; i < lastResult.length; i++) {
+                    const transcript = lastResult[i]?.transcript?.trim();
+                    if (transcript) alternatives.push(transcript);
+                }
+                this.processVoiceInput(alternatives);
             };
             
             this.recognition.onerror = (event) => {
                 console.error('Speech recognition error:', event.error);
-                this.stopVoiceInput();
-                this.showNotification('Voice input failed. Please try again.', 'error');
+                this.stopVoiceInput({ fromEvent: true });
+                if (event.error !== 'aborted') {
+                    this.showNotification('Voice input failed. Please try again.', 'error');
+                }
             };
             
             this.recognition.onend = () => {
-                this.stopVoiceInput();
+                this.stopVoiceInput({ fromEvent: true });
             };
         } else {
             this.showNotification('Voice input not supported in this browser', 'warning');
@@ -1389,50 +1419,96 @@ class ChallanApp {
             return;
         }
         
+        // Stop any active speech synthesis before opening the mic so TTS does not interfere with recognition.
+        window.speechSynthesis?.cancel();
+
         const voiceBtn = document.getElementById('voice-btn');
         const voiceStatus = document.getElementById('voice-status');
-        const statusIndicator = voiceStatus.querySelector('.status-indicator');
-        const statusText = voiceStatus.querySelector('.status-text');
+        const statusIndicator = voiceStatus?.querySelector('.status-indicator');
+        const statusText = voiceStatus?.querySelector('.status-text');
         
-        voiceBtn.classList.add('listening');
-        statusIndicator.classList.add('active');
-        setChallanText(statusText, 'Listening...');
+        if (voiceBtn) voiceBtn.classList.add('listening');
+        if (statusIndicator) statusIndicator.classList.add('active');
+        if (statusText) setChallanText(statusText, 'Listening...');
         
         this.isListening = true;
-        this.recognition.start();
-        
-        // Visual feedback
-        this.speakText('Please say the amount clearly');
-    }
-    
-    stopVoiceInput() {
-        const voiceBtn = document.getElementById('voice-btn');
-        const voiceStatus = document.getElementById('voice-status');
-        const statusIndicator = voiceStatus.querySelector('.status-indicator');
-        const statusText = voiceStatus.querySelector('.status-text');
-        
-        if (voiceBtn) voiceBtn.classList.remove('listening');
-        if (statusIndicator) statusIndicator.classList.remove('active');
-        if (statusText) setChallanText(statusText, 'Ready to listen');
-        
-        this.isListening = false;
-        
-        if (this.recognition) {
-            this.recognition.stop();
+        try {
+            this.recognition.start();
+        } catch (error) {
+            console.error('Error starting speech recognition:', error);
+            this.stopVoiceInput({ fromEvent: true });
+            this.showNotification('Voice input failed. Please try again.', 'error');
         }
     }
     
-    processVoiceInput(transcript) {
-        console.log('Voice input:', transcript);
+    stopVoiceInput({ fromEvent = false } = {}) {
+        const voiceBtn = document.getElementById('voice-btn');
+        const voiceStatus = document.getElementById('voice-status');
+        const statusIndicator = voiceStatus?.querySelector('.status-indicator');
+        const statusText = voiceStatus?.querySelector('.status-text');
         
-        // Extract amount from voice input
-        const amount = this.extractAmountFromText(transcript);
+        if (voiceBtn) voiceBtn.classList.remove('listening');
+        if (statusIndicator) statusIndicator.classList.remove('active');
+        if (statusText && this.isListening && !statusText.textContent.startsWith('₹')) {
+            setChallanText(statusText, 'Ready to listen');
+        }
         
-        if (amount > 0) {
-            this.setAmount(amount);
-            this.showNotification('Amount set: ₹{amount}', 'success', { amount: amount.toLocaleString('en-IN') });
-            this.speakText('Amount set to {amount} rupees', { amount });
+        const wasListening = this.isListening;
+        this.isListening = false;
+        
+        if (!fromEvent && wasListening && this.recognition) {
+            try {
+                this.recognition.stop();
+            } catch (error) {
+                // Ignore if recognition already stopped
+            }
+        }
+    }
+    
+    processVoiceInput(transcriptOrAlternatives) {
+        const candidates = Array.isArray(transcriptOrAlternatives)
+            ? transcriptOrAlternatives
+            : [transcriptOrAlternatives];
+        console.log('Voice input:', candidates);
+
+        let matchedTranscript = candidates[0] || '';
+        let amount = null;
+
+        for (const candidate of candidates) {
+            const parsed = this.extractAmountFromText(candidate, { strict: false });
+            if (parsed !== null && parsed > 0) {
+                amount = parsed;
+                matchedTranscript = candidate;
+                break;
+            }
+        }
+
+        const statusText = document.querySelector('#voice-status .status-text');
+
+        if (amount !== null && amount > MAX_TRANSACTION_AMOUNT) {
+            if (statusText) setChallanText(statusText, 'Ready to listen');
+            this.showNotification('Enter ₹0.01 to ₹1,00,00,00,000 with up to two decimal places.', 'error');
+            this.speakText('Enter ₹0.01 to ₹1,00,00,00,000 with up to two decimal places.');
+            return;
+        }
+
+        if (amount !== null && amount > 0) {
+            const rounded = Number(amount.toFixed(2));
+            this.setAmount(rounded, { announce: false });
+            const formatted = rounded.toLocaleString('en-IN', {
+                minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2,
+                maximumFractionDigits: 2
+            });
+            if (statusText) {
+                statusText.removeAttribute('data-i18n');
+                statusText.textContent = `₹${formatted} ("${matchedTranscript}")`;
+            }
+            this.showNotification('Amount set: ₹{amount}', 'success', { amount: formatted });
+            this.speakText('Amount set to {amount} rupees', {
+                amount: this.formatNumberForSpeech(rounded)
+            });
         } else {
+            if (statusText) setChallanText(statusText, 'Ready to listen');
             this.showNotification('Could not understand the amount. Please try again.', 'warning');
             this.speakText('Could not understand the amount. Please try again.');
         }
@@ -1445,11 +1521,15 @@ class ChallanApp {
             .trim()
             .replace(/₹/g, ' ')
             .replace(/(\d),(?=\d)/g, '$1')
+            .replace(/(\d+)\s*([kK])\b/g, '$1 thousand')
+            .replace(/(\d+(?:\.\d+)?)\s*cr\b/gi, '$1 crore')
+            .replace(/\bdouble\s+(zero|oh|one|two|three|four|five|six|seven|eight|nine|\d)\b/gi, '$1 $1')
+            .replace(/\btriple\s+(zero|oh|one|two|three|four|five|six|seven|eight|nine|\d)\b/gi, '$1 $1 $1')
             .trim();
 
         if (!cleaned) return null;
 
-        // Direct numeric amount (e.g. "500", "500.50", "1,500.25")
+        // Direct numeric amount (e.g. "500", "500.50", "1,500.25", "10000000")
         if (/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(cleaned)) {
             const num = Number(cleaned);
             return Number.isFinite(num) ? Number(num.toFixed(2)) : null;
@@ -1464,6 +1544,7 @@ class ChallanApp {
             sixty: 60, seventy: 70, eighty: 80, ninety: 90
         };
         const scaleWords = {
+            k: 1000,
             thousand: 1000,
             thousands: 1000,
             lakh: 100000,
@@ -1471,8 +1552,11 @@ class ChallanApp {
             lac: 100000,
             lacs: 100000,
             million: 1000000,
+            millions: 1000000,
             crore: 10000000,
-            crores: 10000000
+            crores: 10000000,
+            billion: 1000000000,
+            billions: 1000000000
         };
         const fillerWords = new Set(['and', 'rupee', 'rupees', 'rs', 'inr', 'only']);
 
@@ -1487,32 +1571,63 @@ class ChallanApp {
 
             if (tokens.length === 0) return { valid: false, value: 0 };
 
-            let total = 0;
-            let current = 0;
-            let hasNumberToken = false;
-
+            const meaningfulTokens = [];
             for (const token of tokens) {
                 if (fillerWords.has(token)) continue;
+                const isDigit = /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(token);
+                const isWord = smallWords[token] !== undefined || token === 'hundred' || token === 'hundreds' || scaleWords[token] !== undefined;
+                if (!isDigit && !isWord) {
+                    if (strict) return { valid: false, value: 0 };
+                    continue;
+                }
+                meaningfulTokens.push(token);
+            }
 
-                if (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(token)) {
-                    current += Number(token);
-                    hasNumberToken = true;
-                } else if (smallWords[token] !== undefined) {
-                    current += smallWords[token];
-                    hasNumberToken = true;
-                } else if (token === 'hundred' || token === 'hundreds') {
-                    current = (current === 0 ? 1 : current) * 100;
-                    hasNumberToken = true;
-                } else if (scaleWords[token] !== undefined) {
-                    total += (current === 0 ? 1 : current) * scaleWords[token];
-                    current = 0;
-                    hasNumberToken = true;
-                } else if (strict) {
-                    return { valid: false, value: 0 };
+            if (meaningfulTokens.length === 0) return { valid: false, value: 0 };
+
+            // Handle space-separated digit groups from ASR like "10 000", "1 00 00 000", or "1 0 0 0 0"
+            if (meaningfulTokens.length > 1 && meaningfulTokens.every((t) => /^\d+$/.test(t))) {
+                const allSingleDigits = meaningfulTokens.every((t) => t.length === 1);
+                const groupedZeros = meaningfulTokens.slice(1).every((t) => /^0+$/.test(t) || (/^0\d+$/.test(t) && (t.length === 2 || t.length === 3)));
+                if (allSingleDigits || groupedZeros) {
+                    return { valid: true, value: Number(meaningfulTokens.join('')) };
                 }
             }
 
-            if (!hasNumberToken) return { valid: false, value: 0 };
+            // Handle spoken digit-by-digit sequences like "one zero zero zero zero" or "ten zero zero zero"
+            const toSingleDigit = (t) => {
+                if (/^\d$/.test(t)) return t;
+                if (smallWords[t] !== undefined && smallWords[t] <= 9) return String(smallWords[t]);
+                return null;
+            };
+            if (meaningfulTokens.length > 1 && meaningfulTokens.every((t) => toSingleDigit(t) !== null)) {
+                return { valid: true, value: Number(meaningfulTokens.map(toSingleDigit).join('')) };
+            }
+            if (
+                meaningfulTokens.length > 1
+                && (/^\d{1,2}$/.test(meaningfulTokens[0]) || (smallWords[meaningfulTokens[0]] !== undefined && smallWords[meaningfulTokens[0]] >= 10 && smallWords[meaningfulTokens[0]] <= 99))
+                && meaningfulTokens.slice(1).every((t) => toSingleDigit(t) === '0')
+            ) {
+                const head = /^\d{1,2}$/.test(meaningfulTokens[0]) ? meaningfulTokens[0] : String(smallWords[meaningfulTokens[0]]);
+                return { valid: true, value: Number(head + meaningfulTokens.slice(1).map(toSingleDigit).join('')) };
+            }
+
+            let total = 0;
+            let current = 0;
+
+            for (const token of meaningfulTokens) {
+                if (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(token)) {
+                    current += Number(token);
+                } else if (smallWords[token] !== undefined) {
+                    current += smallWords[token];
+                } else if (token === 'hundred' || token === 'hundreds') {
+                    current = (current === 0 ? 1 : current) * 100;
+                } else if (scaleWords[token] !== undefined) {
+                    total += (current === 0 ? 1 : current) * scaleWords[token];
+                    current = 0;
+                }
+            }
+
             return { valid: true, value: total + current };
         };
 
