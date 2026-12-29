@@ -57,6 +57,8 @@
         "\"Five hundred\"": "\"500 ரூபாய்\"",
         "\"Two thousand five hundred\"": "\"2500 ரூபாய்\"",
         "Enter amount in rupees": "தொகையை ரூபாயில் உள்ளிடவும்",
+        "Type e.g. five hundred or 500": "எ.கா. five hundred அல்லது 500 என உள்ளிடவும்",
+        "Type amount in words (e.g. \"five hundred\") or numbers (e.g. 500)": "தொகையை ஆங்கில எழுத்தில் (எ.கா. \"five hundred\") அல்லது எண்ணில் (எ.கா. 500) உள்ளிடவும்",
         "Continue to Confirmation": "உறுதிப்படுத்தத் தொடர்க",
         "Confirm Transaction Details": "பரிவர்த்தனை விவரங்களை உறுதிப்படுத்தவும்",
         "Transaction Summary": "பரிவர்த்தனைச் சுருக்கம்",

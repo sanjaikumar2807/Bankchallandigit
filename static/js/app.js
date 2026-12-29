@@ -217,14 +217,53 @@ class ChallanApp {
         const amountTextInput = document.getElementById('amount-text-input');
         if (amountTextInput) {
             amountTextInput.addEventListener('input', (e) => {
-                const value = e.target.value.trim();
-                const isValidDecimal = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value);
-                this.transactionData.cashDetails = null;
-                this.transactionData.amount = isValidDecimal ? Number(value) : 0;
-                this.updateAmountDisplay(this.transactionData.amount, false);
+                this.handleTextAmountChange(e.target.value);
             });
         }
         this.setupCashDetailsInput();
+    }
+
+    handleTextAmountChange(rawValue) {
+        const value = (rawValue || '').trim();
+        this.transactionData.cashDetails = null;
+
+        if (!value) {
+            this.transactionData.amount = 0;
+            this.updateAmountDisplay(this.transactionData.amount, false);
+            this.setTextAmountHint('default', 'Type amount in words (e.g. "five hundred") or numbers (e.g. 500)');
+            return;
+        }
+
+        const parsed = this.extractAmountFromText(value, { strict: true });
+        if (parsed === null) {
+            this.transactionData.amount = 0;
+            this.updateAmountDisplay(this.transactionData.amount, false);
+            this.setTextAmountHint('error', 'Enter valid amount in words (e.g. "five hundred") or numbers (e.g. 500)');
+            return;
+        }
+
+        const rounded = Number(parsed.toFixed(2));
+        if (!(rounded > 0 && rounded <= 1000000)) {
+            this.transactionData.amount = 0;
+            this.updateAmountDisplay(this.transactionData.amount, false);
+            this.setTextAmountHint('error', 'Enter ₹0.01 to ₹10,00,000 with up to two decimal places.');
+            return;
+        }
+
+        this.transactionData.amount = rounded;
+        this.updateAmountDisplay(this.transactionData.amount, false);
+        const formatted = rounded.toLocaleString('en-IN', {
+            minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2,
+            maximumFractionDigits: 2
+        });
+        this.setTextAmountHint('valid', 'Amount: ₹{amount}', { amount: formatted });
+    }
+
+    setTextAmountHint(state, message, parameters) {
+        const hint = document.getElementById('amount-text-hint');
+        if (!hint) return;
+        hint.className = 'text-amount-hint' + (state === 'valid' || state === 'error' ? ` ${state}` : '');
+        setChallanText(hint, message, parameters);
     }
 
     setupCashDetailsInput() {
@@ -637,13 +676,19 @@ class ChallanApp {
         // Update text input if visible
         const textInput = document.getElementById('amount-text-input');
         if (syncTextInput && textInput && document.getElementById('text-input').classList.contains('active')) {
-            textInput.value = amount;
+            textInput.value = amount ? String(amount) : '';
+            if (!amount) {
+                this.setTextAmountHint('default', 'Type amount in words (e.g. "five hundred") or numbers (e.g. 500)');
+            }
         }
     }
     
     resetAmountInput() {
         this.clearCashDetails(false);
         this.transactionData.amount = 0;
+        const textInput = document.getElementById('amount-text-input');
+        if (textInput) textInput.value = '';
+        this.setTextAmountHint('default', 'Type amount in words (e.g. "five hundred") or numbers (e.g. 500)');
         this.updateAmountDisplay(0);
         
         // Reset to keypad input
@@ -1393,42 +1438,152 @@ class ChallanApp {
         }
     }
     
-    extractAmountFromText(text) {
-        const numberWords = {
-            'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
-            'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
-            'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14, 'fifteen': 15,
-            'sixteen': 16, 'seventeen': 17, 'eighteen': 18, 'nineteen': 19, 'twenty': 20,
-            'thirty': 30, 'forty': 40, 'fifty': 50, 'sixty': 60, 'seventy': 70,
-            'eighty': 80, 'ninety': 90, 'hundred': 100, 'thousand': 1000,
-            'lakh': 100000, 'crore': 10000000
-        };
-        
-        // Look for numbers in the text
-        const numberMatch = text.match(/\d+/);
-        if (numberMatch) {
-            return parseInt(numberMatch[0]);
+    extractAmountFromText(text, { strict = false } = {}) {
+        if (!text || typeof text !== 'string') return null;
+
+        const cleaned = text
+            .trim()
+            .replace(/₹/g, ' ')
+            .replace(/(\d),(?=\d)/g, '$1')
+            .trim();
+
+        if (!cleaned) return null;
+
+        // Direct numeric amount (e.g. "500", "500.50", "1,500.25")
+        if (/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(cleaned)) {
+            const num = Number(cleaned);
+            return Number.isFinite(num) ? Number(num.toFixed(2)) : null;
         }
-        
-        // Convert words to numbers (simplified)
-        const words = text.toLowerCase().split(' ');
-        let amount = 0;
-        let current = 0;
-        
-        for (const word of words) {
-            if (numberWords[word] !== undefined) {
-                const value = numberWords[word];
-                if (value >= 100) {
-                    current = current === 0 ? value : current * value;
-                    amount += current;
+
+        const smallWords = {
+            zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5,
+            six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+            eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+            sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+            twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50,
+            sixty: 60, seventy: 70, eighty: 80, ninety: 90
+        };
+        const scaleWords = {
+            thousand: 1000,
+            thousands: 1000,
+            lakh: 100000,
+            lakhs: 100000,
+            lac: 100000,
+            lacs: 100000,
+            million: 1000000,
+            crore: 10000000,
+            crores: 10000000
+        };
+        const fillerWords = new Set(['and', 'rupee', 'rupees', 'rs', 'inr', 'only']);
+
+        const parseIntegerPhrase = (phrase) => {
+            const tokens = phrase
+                .toLowerCase()
+                .replace(/[-_,]/g, ' ')
+                .replace(/[^\w.\s]/g, ' ')
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+
+            if (tokens.length === 0) return { valid: false, value: 0 };
+
+            let total = 0;
+            let current = 0;
+            let hasNumberToken = false;
+
+            for (const token of tokens) {
+                if (fillerWords.has(token)) continue;
+
+                if (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(token)) {
+                    current += Number(token);
+                    hasNumberToken = true;
+                } else if (smallWords[token] !== undefined) {
+                    current += smallWords[token];
+                    hasNumberToken = true;
+                } else if (token === 'hundred' || token === 'hundreds') {
+                    current = (current === 0 ? 1 : current) * 100;
+                    hasNumberToken = true;
+                } else if (scaleWords[token] !== undefined) {
+                    total += (current === 0 ? 1 : current) * scaleWords[token];
                     current = 0;
-                } else {
-                    current += value;
+                    hasNumberToken = true;
+                } else if (strict) {
+                    return { valid: false, value: 0 };
                 }
             }
+
+            if (!hasNumberToken) return { valid: false, value: 0 };
+            return { valid: true, value: total + current };
+        };
+
+        const normalized = cleaned.toLowerCase().replace(/\brs\.?\b/g, ' rs ');
+
+        // Handle "<rupees> ... <paise> paise" format
+        const paiseMatch = normalized.match(/^(.*?)\b(?:paise|paisa)\b(.*)$/);
+        if (paiseMatch) {
+            const beforePaise = paiseMatch[1].trim();
+            const afterPaise = paiseMatch[2].replace(/\bonly\b/g, '').trim();
+            if (strict && afterPaise) return null;
+
+            const sepRegex = /\b(?:rupees|rupee|rs|inr|and)\b/g;
+            let lastMatch = null;
+            let m;
+            while ((m = sepRegex.exec(beforePaise)) !== null) {
+                lastMatch = m;
+            }
+
+            let rupees = 0;
+            let paiseText = beforePaise;
+            if (lastMatch) {
+                const rupeesText = beforePaise.slice(0, lastMatch.index).trim();
+                paiseText = beforePaise.slice(lastMatch.index + lastMatch[0].length).trim();
+                if (rupeesText) {
+                    const rupeesRes = parseIntegerPhrase(rupeesText);
+                    if (!rupeesRes.valid) return null;
+                    rupees = rupeesRes.value;
+                }
+            }
+
+            const paiseRes = parseIntegerPhrase(paiseText);
+            if (!paiseRes.valid || !Number.isInteger(paiseRes.value) || paiseRes.value < 0 || paiseRes.value > 99) {
+                return null;
+            }
+            return Number((rupees + (paiseRes.value / 100)).toFixed(2));
         }
-        
-        return amount + current;
+
+        // Handle "<rupees> point <decimal>" format
+        const pointMatch = normalized.match(/^(.*?)\bpoint\b(.*)$/);
+        if (pointMatch) {
+            const rupeesRes = parseIntegerPhrase(pointMatch[1].trim());
+            if (!rupeesRes.valid) return null;
+
+            const decTokens = pointMatch[2]
+                .replace(/[^\w\s]/g, ' ')
+                .trim()
+                .split(/\s+/)
+                .filter((t) => t && !fillerWords.has(t));
+            if (decTokens.length === 0) return null;
+
+            let decDigits = '';
+            for (const token of decTokens) {
+                if (/^\d+$/.test(token)) {
+                    decDigits += token;
+                } else if (smallWords[token] !== undefined && smallWords[token] <= 9) {
+                    decDigits += String(smallWords[token]);
+                } else if (smallWords[token] !== undefined && decTokens.length === 1) {
+                    decDigits += String(smallWords[token]);
+                } else if (strict) {
+                    return null;
+                }
+            }
+            if (!decDigits || (strict && decDigits.length > 2)) return null;
+            const fraction = Number(`0.${decDigits.slice(0, 2)}`);
+            return Number((rupeesRes.value + fraction).toFixed(2));
+        }
+
+        const result = parseIntegerPhrase(normalized);
+        if (!result.valid) return null;
+        return Number(result.value.toFixed(2));
     }
     
     // Barcode Scanner

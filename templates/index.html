@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=cash-details-2">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=amount-words-1">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
     <style>
@@ -332,8 +332,10 @@
                                 <input type="text" 
                                        id="amount-text-input" 
                                        class="large-input text-input" 
-                                       placeholder="Enter amount in rupees" data-i18n-placeholder="Enter amount in rupees"
-                                       inputmode="decimal">
+                                       placeholder="Type e.g. five hundred or 500" data-i18n-placeholder="Type e.g. five hundred or 500"
+                                       autocomplete="off"
+                                       inputmode="text">
+                                <p id="amount-text-hint" class="text-amount-hint" data-i18n="Type amount in words (e.g. &quot;five hundred&quot;) or numbers (e.g. 500)">Type amount in words (e.g. "five hundred") or numbers (e.g. 500)</p>
                             </div>
                         </div>
 
@@ -653,9 +655,9 @@
 
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
-    <script src="{% static 'js/localization.js' %}?v=cash-details-1"></script>
-    <script src="{% static 'js/localization-messages.js' %}?v=cash-details-1"></script>
-    <script src="{% static 'js/app.js' %}?v=cash-details-2"></script>
+    <script src="{% static 'js/localization.js' %}?v=amount-words-1"></script>
+    <script src="{% static 'js/localization-messages.js' %}?v=amount-words-1"></script>
+    <script src="{% static 'js/app.js' %}?v=amount-words-1"></script>
     <script src="{% static 'js/scanner.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/voice.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>
