@@ -31,6 +31,7 @@ class ChallanApp {
             accountNumber: '',
             accountHolderName: '',
             amount: 0,
+            cashDetails: null,
             timestamp: null
         };
         this.sessionTimer = 300; // 5 minutes in seconds
@@ -218,9 +219,106 @@ class ChallanApp {
             amountTextInput.addEventListener('input', (e) => {
                 const value = e.target.value.trim();
                 const isValidDecimal = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value);
+                this.transactionData.cashDetails = null;
                 this.transactionData.amount = isValidDecimal ? Number(value) : 0;
                 this.updateAmountDisplay(this.transactionData.amount, false);
             });
+        }
+        this.setupCashDetailsInput();
+    }
+
+    setupCashDetailsInput() {
+        const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
+        const recalc = () => this.recalculateCashDetails();
+
+        denominations.forEach((denom) => {
+            const input = document.getElementById(`denom-${denom}`);
+            if (input) {
+                input.addEventListener('input', recalc);
+            }
+        });
+
+        const coinsRsInput = document.getElementById('coins-rs-input');
+        const coinsPaiseInput = document.getElementById('coins-paise-input');
+        if (coinsRsInput) coinsRsInput.addEventListener('input', recalc);
+        if (coinsPaiseInput) coinsPaiseInput.addEventListener('input', recalc);
+    }
+
+    recalculateCashDetails() {
+        const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
+        const notes = {};
+        let totalCount = 0;
+        let notesRs = 0;
+
+        denominations.forEach((denom) => {
+            const input = document.getElementById(`denom-${denom}`);
+            const rsCell = document.getElementById(`denom-rs-${denom}`);
+            let count = parseInt(input?.value, 10);
+            if (!Number.isFinite(count) || count < 0) count = 0;
+            if (input && input.value !== '' && Number(input.value) !== count) {
+                input.value = count;
+            }
+            const rowRs = denom * count;
+            notes[String(denom)] = count;
+            totalCount += count;
+            notesRs += rowRs;
+            if (rsCell) rsCell.textContent = rowRs.toLocaleString('en-IN');
+        });
+
+        const coinsRsInput = document.getElementById('coins-rs-input');
+        const coinsPaiseInput = document.getElementById('coins-paise-input');
+        let coinsRs = parseInt(coinsRsInput?.value, 10);
+        if (!Number.isFinite(coinsRs) || coinsRs < 0) coinsRs = 0;
+        let coinsPaise = parseInt(coinsPaiseInput?.value, 10);
+        if (!Number.isFinite(coinsPaise) || coinsPaise < 0) coinsPaise = 0;
+        if (coinsPaise > 99) {
+            coinsPaise = 99;
+            if (coinsPaiseInput) coinsPaiseInput.value = '99';
+        }
+
+        const totalPaise = (notesRs * 100) + (coinsRs * 100) + coinsPaise;
+        const totalRs = Math.floor(totalPaise / 100);
+        const remPaise = totalPaise % 100;
+
+        const totalCountCell = document.getElementById('cash-total-count');
+        const totalRsCell = document.getElementById('cash-total-rs');
+        const totalPaiseCell = document.getElementById('cash-total-paise');
+        if (totalCountCell) totalCountCell.textContent = totalCount.toLocaleString('en-IN');
+        if (totalRsCell) totalRsCell.textContent = totalRs.toLocaleString('en-IN');
+        if (totalPaiseCell) totalPaiseCell.textContent = String(remPaise).padStart(2, '0');
+
+        const totalAmount = Number((totalPaise / 100).toFixed(2));
+        this.transactionData.amount = totalAmount;
+        this.transactionData.cashDetails = totalPaise > 0
+            ? { ...notes, coins_rs: coinsRs, coins_paise: coinsPaise }
+            : null;
+        this.updateAmountDisplay(totalAmount, false);
+    }
+
+    clearCashDetails(resetAmount = true) {
+        const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
+        denominations.forEach((denom) => {
+            const input = document.getElementById(`denom-${denom}`);
+            const rsCell = document.getElementById(`denom-rs-${denom}`);
+            if (input) input.value = '';
+            if (rsCell) rsCell.textContent = '0';
+        });
+        const coinsRsInput = document.getElementById('coins-rs-input');
+        const coinsPaiseInput = document.getElementById('coins-paise-input');
+        if (coinsRsInput) coinsRsInput.value = '';
+        if (coinsPaiseInput) coinsPaiseInput.value = '';
+
+        const totalCountCell = document.getElementById('cash-total-count');
+        const totalRsCell = document.getElementById('cash-total-rs');
+        const totalPaiseCell = document.getElementById('cash-total-paise');
+        if (totalCountCell) totalCountCell.textContent = '0';
+        if (totalRsCell) totalRsCell.textContent = '0';
+        if (totalPaiseCell) totalPaiseCell.textContent = '00';
+
+        this.transactionData.cashDetails = null;
+        if (resetAmount) {
+            this.transactionData.amount = 0;
+            this.updateAmountDisplay(0, false);
         }
     }
     
@@ -303,6 +401,7 @@ class ChallanApp {
             accountNumber: '',
             accountHolderName: '',
             amount: 0,
+            cashDetails: null,
             timestamp: null
         };
         
@@ -339,6 +438,7 @@ class ChallanApp {
         }
         
         // Reset amount display
+        this.clearCashDetails(false);
         this.updateAmountDisplay(0);
     }
     
@@ -384,6 +484,13 @@ class ChallanApp {
     // Transaction Flow
     selectTransactionType(type) {
         this.transactionData.type = type;
+        const cashDetailsBtn = document.getElementById('cash-details-method-btn');
+        if (cashDetailsBtn) {
+            cashDetailsBtn.hidden = type !== 'deposit';
+        }
+        if (type !== 'deposit') {
+            this.clearCashDetails(false);
+        }
         this.showScreen('account-screen');
 
         // Voice feedback
@@ -464,6 +571,7 @@ class ChallanApp {
             return;
         }
         
+        this.transactionData.cashDetails = null;
         this.transactionData.amount = parseInt(newAmount);
         this.updateAmountDisplay(this.transactionData.amount);
         
@@ -474,6 +582,7 @@ class ChallanApp {
     }
     
     setAmount(amount) {
+        this.transactionData.cashDetails = null;
         this.transactionData.amount = amount;
         this.updateAmountDisplay(amount);
         
@@ -483,6 +592,7 @@ class ChallanApp {
     }
     
     clearAmount() {
+        this.clearCashDetails(false);
         this.transactionData.amount = 0;
         this.updateAmountDisplay(0);
     }
@@ -501,6 +611,7 @@ class ChallanApp {
     }
     
     resetAmountInput() {
+        this.clearCashDetails(false);
         this.transactionData.amount = 0;
         this.updateAmountDisplay(0);
         
@@ -561,6 +672,86 @@ class ChallanApp {
             const date = new Date(this.transactionData.timestamp);
             datetimeElement.textContent = date.toLocaleString(this.locale);
         }
+
+        const confirmCashDetails = document.getElementById('confirm-cash-details');
+        if (confirmCashDetails) {
+            if (this.transactionData.type === 'deposit' && this.transactionData.cashDetails) {
+                confirmCashDetails.innerHTML = this.buildCashDetailsHtml(this.transactionData.cashDetails, false);
+                confirmCashDetails.hidden = false;
+            } else {
+                confirmCashDetails.innerHTML = '';
+                confirmCashDetails.hidden = true;
+            }
+        }
+    }
+
+    buildCashDetailsHtml(cashDetails, compact = false) {
+        if (!cashDetails) return '';
+        const label = (source) => escapeChallanText(translateChallanText(source));
+        const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
+        let totalCount = 0;
+        let notesRs = 0;
+        const rows = [];
+
+        denominations.forEach((denom) => {
+            const count = Number(cashDetails[String(denom)] || 0);
+            if (compact && count === 0) return;
+            const rowRs = denom * count;
+            totalCount += count;
+            notesRs += rowRs;
+            rows.push(`
+                <tr>
+                    <td class="denom-label">${denom} ×</td>
+                    <td>${count.toLocaleString('en-IN')}</td>
+                    <td class="cash-rs-cell">${rowRs.toLocaleString('en-IN')}</td>
+                    <td class="cash-paise-cell">00</td>
+                </tr>
+            `);
+        });
+
+        const coinsRs = Number(cashDetails.coins_rs || 0);
+        const coinsPaise = Number(cashDetails.coins_paise || 0);
+        if (!compact || coinsRs > 0 || coinsPaise > 0) {
+            rows.push(`
+                <tr>
+                    <td class="denom-label">${label('Coins')}</td>
+                    <td class="cash-dash-cell">—</td>
+                    <td class="cash-rs-cell">${coinsRs.toLocaleString('en-IN')}</td>
+                    <td class="cash-paise-cell">${String(coinsPaise).padStart(2, '0')}</td>
+                </tr>
+            `);
+        }
+
+        const totalPaise = (notesRs * 100) + (coinsRs * 100) + coinsPaise;
+        const totalRs = Math.floor(totalPaise / 100);
+        const remPaise = totalPaise % 100;
+
+        return `
+            <div class="${compact ? 'challan-cash-details' : ''}">
+                <h4>${label('CASH DETAILS')}</h4>
+                <table class="cash-details-table ${compact ? 'challan-cash-table' : ''}">
+                    <thead>
+                        <tr>
+                            <th>${label('Notes')}</th>
+                            <th>${label('No.')}</th>
+                            <th>${label('Rs.')}</th>
+                            <th>${label('P.')}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rows.join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr class="cash-total-row">
+                            <td>${label('Total')}</td>
+                            <td>${totalCount.toLocaleString('en-IN')}</td>
+                            <td>${totalRs.toLocaleString('en-IN')}</td>
+                            <td>${String(remPaise).padStart(2, '0')}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        `;
     }
     
     async generateChallan() {
@@ -801,6 +992,9 @@ class ChallanApp {
             account_holder_name: this.transactionData.accountHolderName,
             amount: parseFloat(this.transactionData.amount),
         };
+        if (this.transactionData.type === 'deposit' && this.transactionData.cashDetails) {
+            payload.cash_details = this.transactionData.cashDetails;
+        }
         
         try {
             const response = await fetch(`${this.API_BASE_URL}/challan/create/`, {
@@ -951,6 +1145,7 @@ class ChallanApp {
                             <span>₹${amount}</span>
                         </div>
                     </div>
+                    ${apiData.cash_details ? this.buildCashDetailsHtml(apiData.cash_details, true) : ''}
                 </div>
             </div>
             
@@ -1387,6 +1582,10 @@ function setAmount(amount) {
 
 function clearAmount() {
     window.challanApp.clearAmount();
+}
+
+function clearCashDetails() {
+    window.challanApp.clearCashDetails();
 }
 
 function proceedToConfirmation() {

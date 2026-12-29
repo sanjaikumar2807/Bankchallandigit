@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=i18n-1">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=cash-details-1">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
     <style>
@@ -272,6 +272,10 @@
                                 <span class="method-icon">⌨️</span>
                                 <span class="method-text" data-i18n="Text">Text</span>
                             </button>
+                            <button class="method-btn" id="cash-details-method-btn" type="button" data-input-method="cash-details" hidden>
+                                <span class="method-icon">💵</span>
+                                <span class="method-text" data-i18n="Cash Details">Cash Details</span>
+                            </button>
                         </div>
                         
                         <!-- Numeric Keypad -->
@@ -332,6 +336,92 @@
                                        inputmode="decimal">
                             </div>
                         </div>
+
+                        <!-- Cash Details (Deposit Denominations) -->
+                        <div id="cash-details-input" class="input-method">
+                            <div class="cash-details-card">
+                                <div class="cash-details-header">
+                                    <h3 data-i18n="CASH DETAILS">CASH DETAILS</h3>
+                                    <button type="button" class="cash-clear-btn" onclick="clearCashDetails()" data-i18n="Clear Cash Details">Clear Cash Details</button>
+                                </div>
+                                <div class="cash-details-table-wrap">
+                                    <table class="cash-details-table" aria-label="Cash Details" data-i18n-aria-label="CASH DETAILS">
+                                        <thead>
+                                            <tr>
+                                                <th data-i18n="Notes">Notes</th>
+                                                <th data-i18n="No.">No.</th>
+                                                <th data-i18n="Rs.">₹ Rs.</th>
+                                                <th data-i18n="P.">P.</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr data-denom="500">
+                                                <td class="denom-label">500 ×</td>
+                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-500" placeholder="0" aria-label="500 rupee notes count"></td>
+                                                <td class="cash-rs-cell" id="denom-rs-500">0</td>
+                                                <td class="cash-paise-cell">00</td>
+                                            </tr>
+                                            <tr data-denom="200">
+                                                <td class="denom-label">200 ×</td>
+                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-200" placeholder="0" aria-label="200 rupee notes count"></td>
+                                                <td class="cash-rs-cell" id="denom-rs-200">0</td>
+                                                <td class="cash-paise-cell">00</td>
+                                            </tr>
+                                            <tr data-denom="100">
+                                                <td class="denom-label">100 ×</td>
+                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-100" placeholder="0" aria-label="100 rupee notes count"></td>
+                                                <td class="cash-rs-cell" id="denom-rs-100">0</td>
+                                                <td class="cash-paise-cell">00</td>
+                                            </tr>
+                                            <tr data-denom="50">
+                                                <td class="denom-label">50 ×</td>
+                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-50" placeholder="0" aria-label="50 rupee notes count"></td>
+                                                <td class="cash-rs-cell" id="denom-rs-50">0</td>
+                                                <td class="cash-paise-cell">00</td>
+                                            </tr>
+                                            <tr data-denom="20">
+                                                <td class="denom-label">20 ×</td>
+                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-20" placeholder="0" aria-label="20 rupee notes count"></td>
+                                                <td class="cash-rs-cell" id="denom-rs-20">0</td>
+                                                <td class="cash-paise-cell">00</td>
+                                            </tr>
+                                            <tr data-denom="10">
+                                                <td class="denom-label">10 ×</td>
+                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-10" placeholder="0" aria-label="10 rupee notes count"></td>
+                                                <td class="cash-rs-cell" id="denom-rs-10">0</td>
+                                                <td class="cash-paise-cell">00</td>
+                                            </tr>
+                                            <tr data-denom="5">
+                                                <td class="denom-label">5 ×</td>
+                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-5" placeholder="0" aria-label="5 rupee notes count"></td>
+                                                <td class="cash-rs-cell" id="denom-rs-5">0</td>
+                                                <td class="cash-paise-cell">00</td>
+                                            </tr>
+                                            <tr data-denom="1">
+                                                <td class="denom-label">1 ×</td>
+                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-1" placeholder="0" aria-label="1 rupee notes count"></td>
+                                                <td class="cash-rs-cell" id="denom-rs-1">0</td>
+                                                <td class="cash-paise-cell">00</td>
+                                            </tr>
+                                            <tr class="coins-row">
+                                                <td class="denom-label" data-i18n="Coins">Coins</td>
+                                                <td class="cash-dash-cell">—</td>
+                                                <td><input type="number" min="0" max="999999" inputmode="numeric" class="cash-count-input" id="coins-rs-input" placeholder="0" aria-label="Coins in rupees"></td>
+                                                <td><input type="number" min="0" max="99" inputmode="numeric" class="cash-count-input cash-paise-input" id="coins-paise-input" placeholder="00" aria-label="Coins in paise"></td>
+                                            </tr>
+                                        </tbody>
+                                        <tfoot>
+                                            <tr class="cash-total-row">
+                                                <td data-i18n="Total">Total</td>
+                                                <td id="cash-total-count">0</td>
+                                                <td id="cash-total-rs">0</td>
+                                                <td id="cash-total-paise">00</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     
                     <div class="action-buttons">
@@ -375,6 +465,7 @@
                                     <span class="detail-value" id="confirm-datetime">-</span>
                                 </div>
                             </div>
+                            <div id="confirm-cash-details" class="confirm-cash-details" hidden></div>
                         </div>
                         
                         <div class="confirmation-actions">
@@ -505,9 +596,9 @@
 
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
-    <script src="{% static 'js/localization.js' %}?v=i18n-1"></script>
-    <script src="{% static 'js/localization-messages.js' %}?v=i18n-1"></script>
-    <script src="{% static 'js/app.js' %}?v=i18n-1"></script>
+    <script src="{% static 'js/localization.js' %}?v=cash-details-1"></script>
+    <script src="{% static 'js/localization-messages.js' %}?v=cash-details-1"></script>
+    <script src="{% static 'js/app.js' %}?v=cash-details-1"></script>
     <script src="{% static 'js/scanner.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/voice.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>

@@ -542,3 +542,77 @@ class PerformanceTests(TestCase):
         
         # Should create 100 transactions in less than 1 second
         self.assertLess(duration, 1.0)
+
+
+class CashDetailsAPITests(TestCase):
+    def setUp(self):
+        self.account = Account.objects.create(
+            account_number='123456789012',
+            account_holder_name='Cash Test User',
+            account_type='savings',
+            balance=Decimal('5000.00')
+        )
+
+    def test_deposit_with_valid_cash_details(self):
+        payload = {
+            'transaction_type': 'deposit',
+            'account_number': '123456789012',
+            'account_holder_name': 'Cash Test User',
+            'amount': 885.50,
+            'cash_details': {
+                '500': 1,
+                '200': 1,
+                '100': 1,
+                '50': 1,
+                '20': 1,
+                '10': 1,
+                '5': 1,
+                '1': 0,
+                'coins_rs': 0,
+                'coins_paise': 50,
+            }
+        }
+        response = self.client.post(
+            '/api/challan/create/',
+            data=json.dumps(payload),
+            content_type='application/json'
+        )
+        self.assertEqual(response.status_code, 201)
+        body = response.json()
+        self.assertTrue(body['success'])
+        self.assertIn('cash_details', body['data'])
+        self.assertIn('CASH DETAILS', body['data']['content'])
+        self.assertIn('500 x 1', body['data']['content'])
+        self.assertIn('Coins = ₹0.50', body['data']['content'])
+
+    def test_deposit_with_mismatched_cash_details_fails(self):
+        payload = {
+            'transaction_type': 'deposit',
+            'account_number': '123456789012',
+            'account_holder_name': 'Cash Test User',
+            'amount': 1000,
+            'cash_details': {'500': 1}
+        }
+        response = self.client.post(
+            '/api/challan/create/',
+            data=json.dumps(payload),
+            content_type='application/json'
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()['success'])
+
+    def test_withdrawal_with_cash_details_fails(self):
+        payload = {
+            'transaction_type': 'withdrawal',
+            'account_number': '123456789012',
+            'account_holder_name': 'Cash Test User',
+            'amount': 500,
+            'cash_details': {'500': 1}
+        }
+        response = self.client.post(
+            '/api/challan/create/',
+            data=json.dumps(payload),
+            content_type='application/json'
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()['success'])

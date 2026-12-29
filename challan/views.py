@@ -69,7 +69,49 @@ def parse_transaction_request(body):
         if max_length is not None and len(value) > max_length:
             raise ValidationError(f'{field} must contain at most {max_length} characters')
 
+    if 'cash_details' in data and data['cash_details'] is not None:
+        if data['transaction_type'] != 'deposit':
+            raise ValidationError('Cash details are only supported for deposits')
+        data['cash_details'] = parse_cash_details(data['cash_details'], data['amount'])
+
     return data
+
+
+CASH_DENOMINATIONS = (500, 200, 100, 50, 20, 10, 5, 1)
+
+
+def parse_cash_details(raw_details, expected_amount):
+    """Validate deposit cash denomination breakdown and ensure its total matches amount."""
+    if not isinstance(raw_details, dict):
+        raise ValidationError('cash_details must be a JSON object')
+
+    normalized = {}
+    total_paise = 0
+
+    for denom in CASH_DENOMINATIONS:
+        key = str(denom)
+        val = raw_details.get(key, 0)
+        if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+            raise ValidationError(f'Invalid note count for {denom}')
+        normalized[key] = val
+        total_paise += denom * val * 100
+
+    coins_rs = raw_details.get('coins_rs', 0)
+    coins_paise = raw_details.get('coins_paise', 0)
+    if isinstance(coins_rs, bool) or not isinstance(coins_rs, int) or coins_rs < 0:
+        raise ValidationError('Invalid coins rupees value')
+    if isinstance(coins_paise, bool) or not isinstance(coins_paise, int) or not 0 <= coins_paise <= 99:
+        raise ValidationError('Invalid coins paise value')
+
+    normalized['coins_rs'] = coins_rs
+    normalized['coins_paise'] = coins_paise
+    total_paise += (coins_rs * 100) + coins_paise
+
+    expected_paise = int((expected_amount * 100).to_integral_value())
+    if total_paise != expected_paise:
+        raise ValidationError('Cash details total must match transaction amount')
+
+    return normalized
 
 
 @require_http_methods(["GET"])
@@ -210,7 +252,7 @@ def create_challan_api(request):
                 account.balance -= amount
             account.save()
 
-            challan_obj = create_challan_record(txn)
+            challan_obj = create_challan_record(txn, cash_details=data.get('cash_details'))
             local_time = timezone.localtime(txn.created_at)
 
             # Log
@@ -222,28 +264,32 @@ def create_challan_api(request):
                 ip_address=get_client_ip(request),
             )
 
+            response_data = {
+                'challan_number': challan_obj.challan_number,
+                'barcode_number': challan_obj.barcode_number,
+                'transaction_id': txn.transaction_id,
+                'content': challan_obj.content,
+                'generated_at': challan_obj.generated_at.isoformat(),
+                'account': {
+                    'account_number': account.account_number,
+                    'account_holder_name': account.account_holder_name,
+                    'balance': float(account.balance),
+                },
+                'transaction': {
+                    'transaction_id': txn.transaction_id,
+                    'type': txn.get_transaction_type_display(),
+                    'amount': float(txn.amount),
+                    'status': txn.status,
+                    'date': local_time.strftime('%d-%m-%Y'),
+                    'time': local_time.strftime('%H:%M:%S'),
+                }
+            }
+            if data.get('cash_details'):
+                response_data['cash_details'] = data['cash_details']
+
             return JsonResponse({
                 'success': True,
-                'data': {
-                    'challan_number': challan_obj.challan_number,
-                    'barcode_number': challan_obj.barcode_number,
-                    'transaction_id': txn.transaction_id,
-                    'content': challan_obj.content,
-                    'generated_at': challan_obj.generated_at.isoformat(),
-                    'account': {
-                        'account_number': account.account_number,
-                        'account_holder_name': account.account_holder_name,
-                        'balance': float(account.balance),
-                    },
-                    'transaction': {
-                        'transaction_id': txn.transaction_id,
-                        'type': txn.get_transaction_type_display(),
-                        'amount': float(txn.amount),
-                        'status': txn.status,
-                        'date': local_time.strftime('%d-%m-%Y'),
-                        'time': local_time.strftime('%H:%M:%S'),
-                    }
-                }
+                'data': response_data
             }, status=201)
 
     except ValidationError as exc:
@@ -775,21 +821,40 @@ def get_client_ip(request):
     return ip
 
 
-def create_challan_record(transaction_obj):
+def create_challan_record(transaction_obj, cash_details=None):
     """Assign the receipt number before formatting and saving its content."""
     challan = Challan(transaction=transaction_obj)
     challan.challan_number = challan.generate_challan_number()
-    challan.content = generate_challan_content(transaction_obj, challan.challan_number)
+    challan.content = generate_challan_content(
+        transaction_obj, challan.challan_number, cash_details=cash_details
+    )
     challan.save()
     return challan
 
 
-def generate_challan_content(transaction, challan_number):
+def format_cash_details_text(cash_details):
+    """Format deposit denomination breakdown for plain-text challan receipts."""
+    if not cash_details:
+        return ''
+    lines = ['\nCASH DETAILS']
+    for denom in CASH_DENOMINATIONS:
+        count = cash_details.get(str(denom), 0)
+        if count > 0:
+            lines.append(f'{denom} x {count} = ₹{denom * count:,.2f}')
+    coins_rs = cash_details.get('coins_rs', 0)
+    coins_paise = cash_details.get('coins_paise', 0)
+    if coins_rs > 0 or coins_paise > 0:
+        lines.append(f'Coins = ₹{coins_rs}.{coins_paise:02d}')
+    return '\n'.join(lines)
+
+
+def generate_challan_content(transaction, challan_number, cash_details=None):
     """Generate the text for a simulated transaction receipt."""
     date = timezone.localtime(transaction.created_at)
     formatted_date = date.strftime('%d-%m-%Y')
     formatted_time = date.strftime('%H:%M:%S')
     formatted_account = transaction.account.get_formatted_account_number()
+    cash_section = format_cash_details_text(cash_details)
     
     content = f"""
 BANK CHALLAN DEMO RECEIPT
@@ -809,6 +874,7 @@ AMOUNT DETAILS
 Principal: ₹{transaction.amount:,.2f}
 Processing Fee: ₹0.00
 TOTAL AMOUNT: ₹{transaction.amount:,.2f}
+{cash_section}
 
 Transaction ID: {transaction.transaction_id}
 

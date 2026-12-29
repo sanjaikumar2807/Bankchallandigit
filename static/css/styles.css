@@ -1370,6 +1370,133 @@ body.accessibility-reduced-motion *::after {
     }
 }
 
+/* Cash Details (Deposit Denominations) */
+.method-btn[hidden] {
+    display: none !important;
+}
+
+.cash-details-card {
+    background: var(--white);
+    border: 2px solid var(--medium-gray);
+    border-radius: var(--border-radius-md);
+    padding: var(--spacing-md);
+    box-shadow: var(--shadow-sm);
+    max-width: 560px;
+    margin: 0 auto;
+}
+
+.cash-details-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-sm);
+}
+
+.cash-details-header h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--primary-color);
+    letter-spacing: 0.03em;
+}
+
+.cash-clear-btn {
+    background: var(--light-gray);
+    border: 1px solid var(--medium-gray);
+    border-radius: var(--border-radius-sm);
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--primary-color);
+    cursor: pointer;
+    transition: var(--transition-fast);
+}
+
+.cash-clear-btn:hover {
+    background: var(--medium-gray);
+}
+
+.cash-details-table-wrap {
+    overflow-x: auto;
+}
+
+.cash-details-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+.cash-details-table th,
+.cash-details-table td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    text-align: center;
+}
+
+.cash-details-table thead th {
+    background: #f1f5f9;
+    color: var(--primary-color);
+    font-weight: 700;
+}
+
+.cash-details-table .denom-label {
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.cash-count-input {
+    width: 100%;
+    max-width: 96px;
+    padding: 6px 8px;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    text-align: center;
+    background: #ffffff;
+}
+
+.cash-count-input:focus {
+    outline: 2px solid var(--secondary-color);
+    border-color: var(--secondary-color);
+}
+
+.cash-paise-input {
+    max-width: 64px;
+}
+
+.cash-rs-cell,
+.cash-paise-cell,
+.cash-dash-cell {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+}
+
+.cash-total-row td {
+    background: #e8f0fe;
+    font-weight: 700;
+    color: var(--primary-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.confirm-cash-details,
+.challan-cash-details {
+    margin-top: var(--spacing-md);
+}
+
+.confirm-cash-details h4,
+.challan-cash-details h4 {
+    margin: 0 0 var(--spacing-xs) 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.challan-cash-table {
+    font-size: 0.85rem;
+}
+
 /* Print Styles */
 @media print {
     .app-header,
