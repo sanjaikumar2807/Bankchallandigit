@@ -8,7 +8,9 @@ const ACCOUNT_TYPE_LABELS = {
 };
 
 function translateChallanText(source, parameters) {
-    return window.challanI18n?.t(source, parameters) ?? source;
+    if (window.challanI18n?.t) return window.challanI18n.t(source, parameters);
+    if (!parameters) return source;
+    return String(source).replace(/\{(\w+)\}/g, (_, key) => parameters[key] ?? `{${key}}`);
 }
 
 function setChallanText(element, source, parameters) {
@@ -40,6 +42,11 @@ class ChallanApp {
         this.voiceEnabled = true;
         this.currentLanguage = 'en';
         this.isLoading = false;
+        this._voiceTarget = 'amount';
+        this._textSpeechTimer = null;
+        this._cashSpeechTimer = null;
+        this._lastAnnouncedTextAmount = null;
+        this._lastAnnouncedCashKey = null;
         
         // API Configuration — auto-detect Django backend
         this.API_BASE_URL = this.detectApiBaseUrl();
@@ -220,8 +227,59 @@ class ChallanApp {
             amountTextInput.addEventListener('input', (e) => {
                 this.handleTextAmountChange(e.target.value);
             });
+            amountTextInput.addEventListener('blur', () => {
+                this.flushTextAmountSpeech();
+            });
+            amountTextInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    this.flushTextAmountSpeech();
+                }
+            });
         }
         this.setupCashDetailsInput();
+    }
+
+    cancelAmountSpeechTimers() {
+        if (this._textSpeechTimer) {
+            clearTimeout(this._textSpeechTimer);
+            this._textSpeechTimer = null;
+        }
+        if (this._cashSpeechTimer) {
+            clearTimeout(this._cashSpeechTimer);
+            this._cashSpeechTimer = null;
+        }
+    }
+
+    scheduleTextAmountSpeech(amount) {
+        if (this._textSpeechTimer) {
+            clearTimeout(this._textSpeechTimer);
+            this._textSpeechTimer = null;
+        }
+        if (!this.voiceEnabled || !(amount > 0)) return;
+        this._textSpeechTimer = setTimeout(() => {
+            this._textSpeechTimer = null;
+            this.announceTextAmount(amount);
+        }, 700);
+    }
+
+    flushTextAmountSpeech() {
+        if (this._textSpeechTimer) {
+            clearTimeout(this._textSpeechTimer);
+            this._textSpeechTimer = null;
+        }
+        const textSection = document.getElementById('text-input');
+        if (textSection?.classList.contains('active') && this.transactionData.amount > 0) {
+            this.announceTextAmount(this.transactionData.amount);
+        }
+    }
+
+    announceTextAmount(amount) {
+        if (!this.voiceEnabled || !(amount > 0)) return;
+        if (this._lastAnnouncedTextAmount === amount) return;
+        this._lastAnnouncedTextAmount = amount;
+        this.speakText('Amount entered: {amount} rupees', {
+            amount: this.formatNumberForSpeech(amount)
+        });
     }
 
     handleTextAmountChange(rawValue) {
@@ -229,6 +287,11 @@ class ChallanApp {
         this.transactionData.cashDetails = null;
 
         if (!value) {
+            if (this._textSpeechTimer) {
+                clearTimeout(this._textSpeechTimer);
+                this._textSpeechTimer = null;
+            }
+            this._lastAnnouncedTextAmount = null;
             this.transactionData.amount = 0;
             this.updateAmountDisplay(this.transactionData.amount, false);
             this.setTextAmountHint('default', 'Type amount in words (e.g. "five hundred") or numbers (e.g. 500)');
@@ -237,6 +300,11 @@ class ChallanApp {
 
         const parsed = this.extractAmountFromText(value, { strict: true });
         if (parsed === null) {
+            if (this._textSpeechTimer) {
+                clearTimeout(this._textSpeechTimer);
+                this._textSpeechTimer = null;
+            }
+            this._lastAnnouncedTextAmount = null;
             this.transactionData.amount = 0;
             this.updateAmountDisplay(this.transactionData.amount, false);
             this.setTextAmountHint('error', 'Enter valid amount in words (e.g. "five hundred") or numbers (e.g. 500)');
@@ -245,6 +313,11 @@ class ChallanApp {
 
         const rounded = Number(parsed.toFixed(2));
         if (!(rounded > 0 && rounded <= MAX_TRANSACTION_AMOUNT)) {
+            if (this._textSpeechTimer) {
+                clearTimeout(this._textSpeechTimer);
+                this._textSpeechTimer = null;
+            }
+            this._lastAnnouncedTextAmount = null;
             this.transactionData.amount = 0;
             this.updateAmountDisplay(this.transactionData.amount, false);
             this.setTextAmountHint('error', 'Enter ₹0.01 to ₹1,00,00,00,000 with up to two decimal places.');
@@ -258,6 +331,7 @@ class ChallanApp {
             maximumFractionDigits: 2
         });
         this.setTextAmountHint('valid', 'Amount: ₹{amount}', { amount: formatted });
+        this.scheduleTextAmountSpeech(rounded);
     }
 
     setTextAmountHint(state, message, parameters) {
@@ -284,7 +358,7 @@ class ChallanApp {
         if (coinsPaiseInput) coinsPaiseInput.addEventListener('input', recalc);
     }
 
-    recalculateCashDetails() {
+    recalculateCashDetails({ announce = true } = {}) {
         const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
         const notes = {};
         let totalCount = 0;
@@ -337,6 +411,81 @@ class ChallanApp {
             ? { ...notes, coins_rs: coinsRs, coins_paise: coinsPaise }
             : null;
         this.updateAmountDisplay(totalAmount, false);
+
+        if (totalPaise <= 0) {
+            if (this._cashSpeechTimer) {
+                clearTimeout(this._cashSpeechTimer);
+                this._cashSpeechTimer = null;
+            }
+            this._lastAnnouncedCashKey = null;
+            return;
+        }
+
+        if (announce && this.voiceEnabled) {
+            this.scheduleCashDetailsSpeech(this.transactionData.cashDetails, totalAmount);
+        }
+    }
+
+    scheduleCashDetailsSpeech(cashDetails, totalAmount) {
+        if (this._cashSpeechTimer) {
+            clearTimeout(this._cashSpeechTimer);
+            this._cashSpeechTimer = null;
+        }
+        if (!this.voiceEnabled || !cashDetails || !(totalAmount > 0)) return;
+        this._cashSpeechTimer = setTimeout(() => {
+            this._cashSpeechTimer = null;
+            const key = JSON.stringify(cashDetails);
+            if (this._lastAnnouncedCashKey === key) return;
+            this._lastAnnouncedCashKey = key;
+            this.speakCashDetailsSummary(cashDetails, totalAmount);
+        }, 500);
+    }
+
+    buildCashDetailsSpeechText(cashDetails, totalAmount) {
+        if (!cashDetails) return '';
+        const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
+        const parts = [];
+
+        denominations.forEach((denom) => {
+            const count = Number(cashDetails[String(denom)] || 0);
+            if (count > 0) {
+                const template = count === 1
+                    ? '{count} note of {denom} rupees'
+                    : '{count} notes of {denom} rupees';
+                parts.push(translateChallanText(template, { count, denom }));
+            }
+        });
+
+        const coinsRs = Number(cashDetails.coins_rs || 0);
+        const coinsPaise = Number(cashDetails.coins_paise || 0);
+        if (coinsRs > 0 && coinsPaise > 0) {
+            parts.push(translateChallanText('{rs} rupees {paise} paise in coins', { rs: coinsRs, paise: coinsPaise }));
+        } else if (coinsRs > 0) {
+            parts.push(translateChallanText('{rs} rupees in coins', { rs: coinsRs }));
+        } else if (coinsPaise > 0) {
+            parts.push(translateChallanText('{paise} paise in coins', { paise: coinsPaise }));
+        }
+
+        if (parts.length === 0) return '';
+
+        const joinerAnd = translateChallanText('and');
+        let breakdown = parts[0];
+        if (parts.length === 2) {
+            breakdown = `${parts[0]} ${joinerAnd} ${parts[1]}`;
+        } else if (parts.length > 2) {
+            breakdown = `${parts.slice(0, -1).join(', ')} ${joinerAnd} ${parts[parts.length - 1]}`;
+        }
+
+        const totalSpoken = this.formatNumberForSpeech(totalAmount);
+        return `${breakdown}, ${translateChallanText('total {amount} rupees', { amount: totalSpoken })}`;
+    }
+
+    speakCashDetailsSummary(cashDetails, totalAmount) {
+        if (!this.voiceEnabled || !cashDetails || !(totalAmount > 0)) return;
+        const summary = this.buildCashDetailsSpeechText(cashDetails, totalAmount);
+        if (summary) {
+            this.speakText(summary);
+        }
     }
 
     adjustCashCount(inputId, delta) {
@@ -362,6 +511,12 @@ class ChallanApp {
     }
 
     clearCashDetails(resetAmount = true) {
+        if (this._cashSpeechTimer) {
+            clearTimeout(this._cashSpeechTimer);
+            this._cashSpeechTimer = null;
+        }
+        this._lastAnnouncedCashKey = null;
+
         const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
         denominations.forEach((denom) => {
             const input = document.getElementById(`denom-${denom}`);
@@ -385,6 +540,12 @@ class ChallanApp {
         if (totalCountCell) totalCountCell.textContent = '0';
         if (totalRsCell) totalRsCell.textContent = '0';
         if (totalPaiseCell) totalPaiseCell.textContent = '00';
+
+        const cashVoiceStatus = document.getElementById('cash-voice-status');
+        if (cashVoiceStatus) {
+            cashVoiceStatus.className = 'cash-voice-status';
+            setChallanText(cashVoiceStatus, 'Tip: Tap Speak Notes and say e.g. "500 1 note and 100 1 note"');
+        }
 
         this.transactionData.cashDetails = null;
         if (resetAmount) {
@@ -685,6 +846,8 @@ class ChallanApp {
     }
     
     resetAmountInput() {
+        this.cancelAmountSpeechTimers();
+        this._lastAnnouncedTextAmount = null;
         this.clearCashDetails(false);
         this.transactionData.amount = 0;
         const textInput = document.getElementById('amount-text-input');
@@ -1358,9 +1521,29 @@ class ChallanApp {
             this.initSpeechRecognition();
         }
         
-        if (this.isListening) {
+        if (this.isListening && this._voiceTarget === 'amount') {
             this.stopVoiceInput();
         } else {
+            if (this.isListening) {
+                this.stopVoiceInput();
+            }
+            this._voiceTarget = 'amount';
+            this.startVoiceInput();
+        }
+    }
+
+    toggleCashDetailsVoiceInput() {
+        if (!this.recognition) {
+            this.initSpeechRecognition();
+        }
+
+        if (this.isListening && this._voiceTarget === 'cash-details') {
+            this.stopVoiceInput();
+        } else {
+            if (this.isListening) {
+                this.stopVoiceInput();
+            }
+            this._voiceTarget = 'cash-details';
             this.startVoiceInput();
         }
     }
@@ -1381,10 +1564,21 @@ class ChallanApp {
 
                 if (!lastResult.isFinal) {
                     const interim = lastResult[0]?.transcript?.trim();
-                    const statusText = document.querySelector('#voice-status .status-text');
-                    if (interim && statusText) {
-                        statusText.removeAttribute('data-i18n');
-                        statusText.textContent = `"${interim}"`;
+                    if (interim) {
+                        if (this._voiceTarget === 'cash-details') {
+                            const cashStatus = document.getElementById('cash-voice-status');
+                            if (cashStatus) {
+                                cashStatus.removeAttribute('data-i18n');
+                                cashStatus.className = 'cash-voice-status listening';
+                                cashStatus.textContent = `"${interim}"`;
+                            }
+                        } else {
+                            const statusText = document.querySelector('#voice-status .status-text');
+                            if (statusText) {
+                                statusText.removeAttribute('data-i18n');
+                                statusText.textContent = `"${interim}"`;
+                            }
+                        }
                     }
                     return;
                 }
@@ -1394,7 +1588,11 @@ class ChallanApp {
                     const transcript = lastResult[i]?.transcript?.trim();
                     if (transcript) alternatives.push(transcript);
                 }
-                this.processVoiceInput(alternatives);
+                if (this._voiceTarget === 'cash-details') {
+                    this.processCashDetailsVoiceInput(alternatives);
+                } else {
+                    this.processVoiceInput(alternatives);
+                }
             };
             
             this.recognition.onerror = (event) => {
@@ -1421,15 +1619,26 @@ class ChallanApp {
         
         // Stop any active speech synthesis before opening the mic so TTS does not interfere with recognition.
         window.speechSynthesis?.cancel();
+        this.cancelAmountSpeechTimers();
 
-        const voiceBtn = document.getElementById('voice-btn');
-        const voiceStatus = document.getElementById('voice-status');
-        const statusIndicator = voiceStatus?.querySelector('.status-indicator');
-        const statusText = voiceStatus?.querySelector('.status-text');
-        
-        if (voiceBtn) voiceBtn.classList.add('listening');
-        if (statusIndicator) statusIndicator.classList.add('active');
-        if (statusText) setChallanText(statusText, 'Listening...');
+        if (this._voiceTarget === 'cash-details') {
+            const cashBtn = document.getElementById('cash-voice-btn');
+            const cashStatus = document.getElementById('cash-voice-status');
+            if (cashBtn) cashBtn.classList.add('listening');
+            if (cashStatus) {
+                cashStatus.className = 'cash-voice-status listening';
+                setChallanText(cashStatus, 'Listening...');
+            }
+        } else {
+            const voiceBtn = document.getElementById('voice-btn');
+            const voiceStatus = document.getElementById('voice-status');
+            const statusIndicator = voiceStatus?.querySelector('.status-indicator');
+            const statusText = voiceStatus?.querySelector('.status-text');
+            
+            if (voiceBtn) voiceBtn.classList.add('listening');
+            if (statusIndicator) statusIndicator.classList.add('active');
+            if (statusText) setChallanText(statusText, 'Listening...');
+        }
         
         this.isListening = true;
         try {
@@ -1446,11 +1655,18 @@ class ChallanApp {
         const voiceStatus = document.getElementById('voice-status');
         const statusIndicator = voiceStatus?.querySelector('.status-indicator');
         const statusText = voiceStatus?.querySelector('.status-text');
+        const cashBtn = document.getElementById('cash-voice-btn');
+        const cashStatus = document.getElementById('cash-voice-status');
         
         if (voiceBtn) voiceBtn.classList.remove('listening');
         if (statusIndicator) statusIndicator.classList.remove('active');
-        if (statusText && this.isListening && !statusText.textContent.startsWith('₹')) {
+        if (statusText && this.isListening && this._voiceTarget === 'amount' && !statusText.textContent.startsWith('₹')) {
             setChallanText(statusText, 'Ready to listen');
+        }
+        if (cashBtn) cashBtn.classList.remove('listening');
+        if (cashStatus && this.isListening && this._voiceTarget === 'cash-details' && !cashStatus.classList.contains('success')) {
+            cashStatus.className = 'cash-voice-status';
+            setChallanText(cashStatus, 'Tip: Tap Speak Notes and say e.g. "500 1 note and 100 1 note"');
         }
         
         const wasListening = this.isListening;
@@ -1464,12 +1680,122 @@ class ChallanApp {
             }
         }
     }
+
+    computeCashDetailsTotal(cashDetails) {
+        if (!cashDetails) return 0;
+        const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
+        let totalPaise = 0;
+        denominations.forEach((denom) => {
+            totalPaise += denom * Number(cashDetails[String(denom)] || 0) * 100;
+        });
+        totalPaise += (Number(cashDetails.coins_rs || 0) * 100) + Number(cashDetails.coins_paise || 0);
+        return Number((totalPaise / 100).toFixed(2));
+    }
+
+    applyVoiceCashDetails(cashDetails, matchedTranscript, { updateCashStatus = true } = {}) {
+        const totalAmount = this.computeCashDetailsTotal(cashDetails);
+        if (!(totalAmount > 0 && totalAmount <= MAX_TRANSACTION_AMOUNT)) {
+            this.showNotification('Enter ₹0.01 to ₹1,00,00,00,000 with up to two decimal places.', 'error');
+            return false;
+        }
+
+        const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
+        denominations.forEach((denom) => {
+            const input = document.getElementById(`denom-${denom}`);
+            const count = Number(cashDetails[String(denom)] || 0);
+            if (input) input.value = count > 0 ? String(count) : '';
+        });
+
+        const coinsRsInput = document.getElementById('coins-rs-input');
+        const coinsPaiseInput = document.getElementById('coins-paise-input');
+        if (coinsRsInput) coinsRsInput.value = cashDetails.coins_rs > 0 ? String(cashDetails.coins_rs) : '';
+        if (coinsPaiseInput) coinsPaiseInput.value = cashDetails.coins_paise > 0 ? String(cashDetails.coins_paise) : '';
+
+        this.recalculateCashDetails({ announce: false });
+        this._lastAnnouncedCashKey = JSON.stringify(this.transactionData.cashDetails);
+
+        const formatted = totalAmount.toLocaleString('en-IN', {
+            minimumFractionDigits: Number.isInteger(totalAmount) ? 0 : 2,
+            maximumFractionDigits: 2
+        });
+
+        if (updateCashStatus) {
+            const cashStatus = document.getElementById('cash-voice-status');
+            if (cashStatus) {
+                cashStatus.removeAttribute('data-i18n');
+                cashStatus.className = 'cash-voice-status success';
+                cashStatus.textContent = `₹${formatted} ("${matchedTranscript}")`;
+            }
+        } else {
+            const statusText = document.querySelector('#voice-status .status-text');
+            if (statusText) {
+                statusText.removeAttribute('data-i18n');
+                statusText.textContent = `₹${formatted} ("${matchedTranscript}")`;
+            }
+        }
+
+        this.showNotification('Amount set: ₹{amount}', 'success', { amount: formatted });
+        this.speakCashDetailsSummary(this.transactionData.cashDetails, totalAmount);
+        return true;
+    }
+
+    processCashDetailsVoiceInput(transcriptOrAlternatives) {
+        const candidates = Array.isArray(transcriptOrAlternatives)
+            ? transcriptOrAlternatives
+            : [transcriptOrAlternatives];
+        console.log('Cash details voice input:', candidates);
+
+        for (const candidate of candidates) {
+            const cashDetails = this.extractCashDetailsFromText(candidate);
+            if (cashDetails) {
+                this.applyVoiceCashDetails(cashDetails, candidate, { updateCashStatus: true });
+                return;
+            }
+        }
+
+        const cashStatus = document.getElementById('cash-voice-status');
+        if (cashStatus) {
+            cashStatus.className = 'cash-voice-status';
+            setChallanText(cashStatus, 'Tip: Tap Speak Notes and say e.g. "500 1 note and 100 1 note"');
+        }
+        this.showNotification('Could not understand the note counts. Say e.g. 500 1 note and 100 1 note.', 'warning');
+        this.speakText('Could not understand the note counts. Please try again.');
+    }
     
     processVoiceInput(transcriptOrAlternatives) {
         const candidates = Array.isArray(transcriptOrAlternatives)
             ? transcriptOrAlternatives
             : [transcriptOrAlternatives];
         console.log('Voice input:', candidates);
+
+        // First check if user spoke a denomination breakdown like "500 1 note and 100 1 note"
+        for (const candidate of candidates) {
+            const cashDetails = this.extractCashDetailsFromText(candidate);
+            if (cashDetails) {
+                if (this.transactionData.type === 'deposit') {
+                    this.applyVoiceCashDetails(cashDetails, candidate, { updateCashStatus: false });
+                    return;
+                }
+                const totalAmount = this.computeCashDetailsTotal(cashDetails);
+                if (totalAmount > 0 && totalAmount <= MAX_TRANSACTION_AMOUNT) {
+                    this.setAmount(totalAmount, { announce: false });
+                    const formatted = totalAmount.toLocaleString('en-IN', {
+                        minimumFractionDigits: Number.isInteger(totalAmount) ? 0 : 2,
+                        maximumFractionDigits: 2
+                    });
+                    const statusText = document.querySelector('#voice-status .status-text');
+                    if (statusText) {
+                        statusText.removeAttribute('data-i18n');
+                        statusText.textContent = `₹${formatted} ("${candidate}")`;
+                    }
+                    this.showNotification('Amount set: ₹{amount}', 'success', { amount: formatted });
+                    this.speakText('Amount set to {amount} rupees', {
+                        amount: this.formatNumberForSpeech(totalAmount)
+                    });
+                    return;
+                }
+            }
+        }
 
         let matchedTranscript = candidates[0] || '';
         let amount = null;
@@ -1512,6 +1838,176 @@ class ChallanApp {
             this.showNotification('Could not understand the amount. Please try again.', 'warning');
             this.speakText('Could not understand the amount. Please try again.');
         }
+    }
+
+    extractCashDetailsFromText(text) {
+        if (!text || typeof text !== 'string') return null;
+
+        const lower = text
+            .toLowerCase()
+            .replace(/₹/g, ' ')
+            .replace(/(\d),(?=\d)/g, '$1')
+            .replace(/(\d+)\s*[x×]\s*(\d+)/g, '$1 x $2')
+            .replace(/[-]+/g, ' ')
+            .trim();
+
+        if (!/\b(?:notes?|coins?|×|x)\b/.test(lower)) {
+            return null;
+        }
+
+        const VALID_DENOMS = new Set([500, 200, 100, 50, 20, 10, 5, 1]);
+        const wordNums = {
+            zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5,
+            six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+            eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+            sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+            twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50,
+            sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+            hundred: 100
+        };
+
+        const tokenizeClause = (clause) => {
+            const rawTokens = clause
+                .replace(/\b(?:a|an)\s+(?=notes?\b|\d+\s*(?:rupees?|rs\.?)?\s*notes?\b|hundred\b|five\s+hundred\b|two\s+hundred\b)/g, '1 ')
+                .replace(/[^\w.\s]/g, ' ')
+                .split(/\s+/)
+                .filter(Boolean);
+
+            const items = [];
+            let acc = null;
+            const flushAcc = () => {
+                if (acc !== null) {
+                    items.push({ type: 'num', value: acc, hasRupeeAfter: false });
+                    acc = null;
+                }
+            };
+
+            for (const tok of rawTokens) {
+                if (/^\d+$/.test(tok)) {
+                    flushAcc();
+                    items.push({ type: 'num', value: parseInt(tok, 10), hasRupeeAfter: false });
+                } else if (wordNums[tok] !== undefined) {
+                    const val = wordNums[tok];
+                    if (val === 100) {
+                        acc = (acc === null || acc === 0 ? 1 : acc) * 100;
+                        flushAcc();
+                    } else if (acc !== null && acc < 10 && val < 10) {
+                        flushAcc();
+                        acc = val;
+                    } else {
+                        acc = (acc === null ? 0 : acc) + val;
+                    }
+                } else if (tok === 'rupee' || tok === 'rupees' || tok === 'rs' || tok === 'inr') {
+                    if (acc !== null) flushAcc();
+                    if (items.length > 0 && items[items.length - 1].type === 'num') {
+                        items[items.length - 1].hasRupeeAfter = true;
+                    }
+                } else {
+                    flushAcc();
+                    items.push({ type: 'word', value: tok });
+                }
+            }
+            flushAcc();
+            return items;
+        };
+
+        const result = {
+            '500': 0, '200': 0, '100': 0, '50': 0,
+            '20': 0, '10': 0, '5': 0, '1': 0,
+            coins_rs: 0, coins_paise: 0
+        };
+        let matchedAny = false;
+
+        const clauses = lower
+            .split(/\s*(?:,|;|\band\b|&|\+)\s*/)
+            .map((c) => c.trim())
+            .filter(Boolean);
+
+        for (const clause of clauses) {
+            const items = tokenizeClause(clause);
+            const nums = items.filter((item) => item.type === 'num');
+            if (nums.length === 0) continue;
+
+            if (/\bcoins?\b/.test(clause)) {
+                const paiseMatch = clause.match(/(\d+)\s*(?:paise|paisa)\b/);
+                if (paiseMatch) {
+                    const pVal = parseInt(paiseMatch[1], 10);
+                    if (pVal >= 0 && pVal <= 99) {
+                        result.coins_paise += pVal;
+                        matchedAny = true;
+                    }
+                }
+                const firstNum = nums[0].value;
+                if (!paiseMatch || nums.length > 1) {
+                    result.coins_rs += firstNum;
+                    matchedAny = true;
+                }
+                continue;
+            }
+
+            if (nums.length === 1) {
+                const single = nums[0].value;
+                if (VALID_DENOMS.has(single) && single >= 5 && /\bnotes?\b/.test(clause)) {
+                    result[String(single)] += 1;
+                    matchedAny = true;
+                } else if (!VALID_DENOMS.has(single) && single >= 300 && single <= 900 && single % 100 === 0 && /\bnotes?\b/.test(clause)) {
+                    result['100'] += single / 100;
+                    matchedAny = true;
+                }
+                continue;
+            }
+
+            const a = nums[0];
+            const b = nums[1];
+            let denom = null;
+            let count = null;
+
+            const hasX = items.some((item) => item.type === 'word' && (item.value === 'x' || item.value === '×'));
+            const hasNoteOf = /\bnotes?\s+of\b/.test(clause);
+
+            if (hasX && VALID_DENOMS.has(a.value)) {
+                denom = a.value;
+                count = b.value;
+            } else if (hasNoteOf && VALID_DENOMS.has(b.value)) {
+                count = a.value;
+                denom = b.value;
+            } else if (VALID_DENOMS.has(a.value) && !VALID_DENOMS.has(b.value)) {
+                denom = a.value;
+                count = b.value;
+            } else if (!VALID_DENOMS.has(a.value) && VALID_DENOMS.has(b.value)) {
+                count = a.value;
+                denom = b.value;
+            } else if (VALID_DENOMS.has(a.value) && VALID_DENOMS.has(b.value)) {
+                if (a.hasRupeeAfter && !b.hasRupeeAfter) {
+                    denom = a.value;
+                    count = b.value;
+                } else if (b.hasRupeeAfter && !a.hasRupeeAfter) {
+                    count = a.value;
+                    denom = b.value;
+                } else if (a.value >= 10 && b.value < a.value) {
+                    denom = a.value;
+                    count = b.value;
+                } else if (b.value >= 10 && a.value < b.value) {
+                    count = a.value;
+                    denom = b.value;
+                } else {
+                    denom = a.value;
+                    count = b.value;
+                }
+            }
+
+            if (denom !== null && count !== null && count > 0 && count <= 99999) {
+                result[String(denom)] += count;
+                matchedAny = true;
+            }
+        }
+
+        if (!matchedAny) return null;
+        if (result.coins_paise > 99) {
+            result.coins_rs += Math.floor(result.coins_paise / 100);
+            result.coins_paise = result.coins_paise % 100;
+        }
+        return this.computeCashDetailsTotal(result) > 0 ? result : null;
     }
     
     extractAmountFromText(text, { strict = false } = {}) {
@@ -1939,6 +2435,10 @@ function speakEnglishHelp() {
 
 function toggleVoiceInput() {
     window.challanApp.toggleVoiceInput();
+}
+
+function toggleCashDetailsVoiceInput() {
+    window.challanApp.toggleCashDetailsVoiceInput();
 }
 
 // Modal close on outside click

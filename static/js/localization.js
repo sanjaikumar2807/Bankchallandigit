@@ -48,6 +48,8 @@
         "P.": "பைசா",
         "Coins": "நாணயங்கள்",
         "Total": "மொத்தம்",
+        "Speak Notes": "குரலில் கூறு",
+        "Tip: Tap Speak Notes and say e.g. \"500 1 note and 100 1 note\"": "குறிப்பு: 'குரலில் கூறு' அழுத்தி \"500 1 note and 100 1 note\" எனச் சொல்லவும்",
         "Clear Cash Details": "பண விவரங்களை அழி",
         "Clear": "அழி",
         "Tap to Speak Amount": "தொகையைச் சொல்லத் தட்டவும்",

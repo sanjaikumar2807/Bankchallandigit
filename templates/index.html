@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=amount-words-1">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=voice-cash-1">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
     <style>
@@ -347,8 +347,15 @@
                                         <span class="cash-details-icon" aria-hidden="true">💵</span>
                                         <h3 data-i18n="CASH DETAILS">CASH DETAILS</h3>
                                     </div>
-                                    <button type="button" class="cash-clear-btn" onclick="clearCashDetails()" data-i18n="Clear Cash Details">Clear Cash Details</button>
+                                    <div class="cash-header-actions">
+                                        <button type="button" class="cash-voice-btn" id="cash-voice-btn" onclick="toggleCashDetailsVoiceInput()">
+                                            <span aria-hidden="true">🎤</span>
+                                            <span data-i18n="Speak Notes">Speak Notes</span>
+                                        </button>
+                                        <button type="button" class="cash-clear-btn" onclick="clearCashDetails()" data-i18n="Clear Cash Details">Clear Cash Details</button>
+                                    </div>
                                 </div>
+                                <p id="cash-voice-status" class="cash-voice-status" data-i18n="Tip: Tap Speak Notes and say e.g. &quot;500 1 note and 100 1 note&quot;">Tip: Tap Speak Notes and say e.g. "500 1 note and 100 1 note"</p>
                                 <div class="cash-details-table-wrap">
                                     <table class="cash-details-table" aria-label="Cash Details" data-i18n-aria-label="CASH DETAILS">
                                         <thead>
@@ -655,11 +662,11 @@
 
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
-    <script src="{% static 'js/localization.js' %}?v=voice-amount-1"></script>
-    <script src="{% static 'js/localization-messages.js' %}?v=voice-amount-1"></script>
-    <script src="{% static 'js/app.js' %}?v=voice-amount-1"></script>
+    <script src="{% static 'js/localization.js' %}?v=voice-cash-1"></script>
+    <script src="{% static 'js/localization-messages.js' %}?v=voice-cash-1"></script>
+    <script src="{% static 'js/app.js' %}?v=voice-cash-1"></script>
     <script src="{% static 'js/scanner.js' %}?v=i18n-1"></script>
-    <script src="{% static 'js/voice.js' %}?v=voice-amount-1"></script>
+    <script src="{% static 'js/voice.js' %}?v=voice-cash-1"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/utils.js' %}"></script>
 </body>
