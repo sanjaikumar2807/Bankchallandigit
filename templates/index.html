@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=cash-details-1">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=cash-details-2">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
     <style>
@@ -341,7 +341,10 @@
                         <div id="cash-details-input" class="input-method">
                             <div class="cash-details-card">
                                 <div class="cash-details-header">
-                                    <h3 data-i18n="CASH DETAILS">CASH DETAILS</h3>
+                                    <div class="cash-details-title-wrap">
+                                        <span class="cash-details-icon" aria-hidden="true">💵</span>
+                                        <h3 data-i18n="CASH DETAILS">CASH DETAILS</h3>
+                                    </div>
                                     <button type="button" class="cash-clear-btn" onclick="clearCashDetails()" data-i18n="Clear Cash Details">Clear Cash Details</button>
                                 </div>
                                 <div class="cash-details-table-wrap">
@@ -356,57 +359,111 @@
                                         </thead>
                                         <tbody>
                                             <tr data-denom="500">
-                                                <td class="denom-label">500 ×</td>
-                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-500" placeholder="0" aria-label="500 rupee notes count"></td>
+                                                <td class="denom-label"><span class="note-badge note-500">₹500</span> <span class="note-times">×</span></td>
+                                                <td>
+                                                    <div class="cash-stepper">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('denom-500', -1)" aria-label="Decrease 500 rupee notes">−</button>
+                                                        <input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-500" placeholder="0" aria-label="500 rupee notes count">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('denom-500', 1)" aria-label="Increase 500 rupee notes">+</button>
+                                                    </div>
+                                                </td>
                                                 <td class="cash-rs-cell" id="denom-rs-500">0</td>
                                                 <td class="cash-paise-cell">00</td>
                                             </tr>
                                             <tr data-denom="200">
-                                                <td class="denom-label">200 ×</td>
-                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-200" placeholder="0" aria-label="200 rupee notes count"></td>
+                                                <td class="denom-label"><span class="note-badge note-200">₹200</span> <span class="note-times">×</span></td>
+                                                <td>
+                                                    <div class="cash-stepper">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('denom-200', -1)" aria-label="Decrease 200 rupee notes">−</button>
+                                                        <input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-200" placeholder="0" aria-label="200 rupee notes count">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('denom-200', 1)" aria-label="Increase 200 rupee notes">+</button>
+                                                    </div>
+                                                </td>
                                                 <td class="cash-rs-cell" id="denom-rs-200">0</td>
                                                 <td class="cash-paise-cell">00</td>
                                             </tr>
                                             <tr data-denom="100">
-                                                <td class="denom-label">100 ×</td>
-                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-100" placeholder="0" aria-label="100 rupee notes count"></td>
+                                                <td class="denom-label"><span class="note-badge note-100">₹100</span> <span class="note-times">×</span></td>
+                                                <td>
+                                                    <div class="cash-stepper">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('denom-100', -1)" aria-label="Decrease 100 rupee notes">−</button>
+                                                        <input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-100" placeholder="0" aria-label="100 rupee notes count">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('denom-100', 1)" aria-label="Increase 100 rupee notes">+</button>
+                                                    </div>
+                                                </td>
                                                 <td class="cash-rs-cell" id="denom-rs-100">0</td>
                                                 <td class="cash-paise-cell">00</td>
                                             </tr>
                                             <tr data-denom="50">
-                                                <td class="denom-label">50 ×</td>
-                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-50" placeholder="0" aria-label="50 rupee notes count"></td>
+                                                <td class="denom-label"><span class="note-badge note-50">₹50</span> <span class="note-times">×</span></td>
+                                                <td>
+                                                    <div class="cash-stepper">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('denom-50', -1)" aria-label="Decrease 50 rupee notes">−</button>
+                                                        <input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-50" placeholder="0" aria-label="50 rupee notes count">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('denom-50', 1)" aria-label="Increase 50 rupee notes">+</button>
+                                                    </div>
+                                                </td>
                                                 <td class="cash-rs-cell" id="denom-rs-50">0</td>
                                                 <td class="cash-paise-cell">00</td>
                                             </tr>
                                             <tr data-denom="20">
-                                                <td class="denom-label">20 ×</td>
-                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-20" placeholder="0" aria-label="20 rupee notes count"></td>
+                                                <td class="denom-label"><span class="note-badge note-20">₹20</span> <span class="note-times">×</span></td>
+                                                <td>
+                                                    <div class="cash-stepper">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('denom-20', -1)" aria-label="Decrease 20 rupee notes">−</button>
+                                                        <input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-20" placeholder="0" aria-label="20 rupee notes count">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('denom-20', 1)" aria-label="Increase 20 rupee notes">+</button>
+                                                    </div>
+                                                </td>
                                                 <td class="cash-rs-cell" id="denom-rs-20">0</td>
                                                 <td class="cash-paise-cell">00</td>
                                             </tr>
                                             <tr data-denom="10">
-                                                <td class="denom-label">10 ×</td>
-                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-10" placeholder="0" aria-label="10 rupee notes count"></td>
+                                                <td class="denom-label"><span class="note-badge note-10">₹10</span> <span class="note-times">×</span></td>
+                                                <td>
+                                                    <div class="cash-stepper">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('denom-10', -1)" aria-label="Decrease 10 rupee notes">−</button>
+                                                        <input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-10" placeholder="0" aria-label="10 rupee notes count">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('denom-10', 1)" aria-label="Increase 10 rupee notes">+</button>
+                                                    </div>
+                                                </td>
                                                 <td class="cash-rs-cell" id="denom-rs-10">0</td>
                                                 <td class="cash-paise-cell">00</td>
                                             </tr>
                                             <tr data-denom="5">
-                                                <td class="denom-label">5 ×</td>
-                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-5" placeholder="0" aria-label="5 rupee notes count"></td>
+                                                <td class="denom-label"><span class="note-badge note-5">₹5</span> <span class="note-times">×</span></td>
+                                                <td>
+                                                    <div class="cash-stepper">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('denom-5', -1)" aria-label="Decrease 5 rupee notes">−</button>
+                                                        <input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-5" placeholder="0" aria-label="5 rupee notes count">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('denom-5', 1)" aria-label="Increase 5 rupee notes">+</button>
+                                                    </div>
+                                                </td>
                                                 <td class="cash-rs-cell" id="denom-rs-5">0</td>
                                                 <td class="cash-paise-cell">00</td>
                                             </tr>
                                             <tr data-denom="1">
-                                                <td class="denom-label">1 ×</td>
-                                                <td><input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-1" placeholder="0" aria-label="1 rupee notes count"></td>
+                                                <td class="denom-label"><span class="note-badge note-1">₹1</span> <span class="note-times">×</span></td>
+                                                <td>
+                                                    <div class="cash-stepper">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('denom-1', -1)" aria-label="Decrease 1 rupee notes">−</button>
+                                                        <input type="number" min="0" max="99999" inputmode="numeric" class="cash-count-input" id="denom-1" placeholder="0" aria-label="1 rupee notes count">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('denom-1', 1)" aria-label="Increase 1 rupee notes">+</button>
+                                                    </div>
+                                                </td>
                                                 <td class="cash-rs-cell" id="denom-rs-1">0</td>
                                                 <td class="cash-paise-cell">00</td>
                                             </tr>
                                             <tr class="coins-row">
-                                                <td class="denom-label" data-i18n="Coins">Coins</td>
+                                                <td class="denom-label"><span class="note-badge note-coins" data-i18n="Coins">Coins</span></td>
                                                 <td class="cash-dash-cell">—</td>
-                                                <td><input type="number" min="0" max="999999" inputmode="numeric" class="cash-count-input" id="coins-rs-input" placeholder="0" aria-label="Coins in rupees"></td>
+                                                <td>
+                                                    <div class="cash-stepper cash-stepper-compact">
+                                                        <button type="button" class="stepper-btn minus" onclick="adjustCashCount('coins-rs-input', -1)" aria-label="Decrease coins rupees">−</button>
+                                                        <input type="number" min="0" max="999999" inputmode="numeric" class="cash-count-input" id="coins-rs-input" placeholder="0" aria-label="Coins in rupees">
+                                                        <button type="button" class="stepper-btn plus" onclick="adjustCashCount('coins-rs-input', 1)" aria-label="Increase coins rupees">+</button>
+                                                    </div>
+                                                </td>
                                                 <td><input type="number" min="0" max="99" inputmode="numeric" class="cash-count-input cash-paise-input" id="coins-paise-input" placeholder="00" aria-label="Coins in paise"></td>
                                             </tr>
                                         </tbody>
@@ -598,7 +655,7 @@
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
     <script src="{% static 'js/localization.js' %}?v=cash-details-1"></script>
     <script src="{% static 'js/localization-messages.js' %}?v=cash-details-1"></script>
-    <script src="{% static 'js/app.js' %}?v=cash-details-1"></script>
+    <script src="{% static 'js/app.js' %}?v=cash-details-2"></script>
     <script src="{% static 'js/scanner.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/voice.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>

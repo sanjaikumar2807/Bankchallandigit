@@ -263,6 +263,8 @@ class ChallanApp {
             totalCount += count;
             notesRs += rowRs;
             if (rsCell) rsCell.textContent = rowRs.toLocaleString('en-IN');
+            const row = input?.closest('tr');
+            if (row) row.classList.toggle('has-notes', count > 0);
         });
 
         const coinsRsInput = document.getElementById('coins-rs-input');
@@ -275,6 +277,8 @@ class ChallanApp {
             coinsPaise = 99;
             if (coinsPaiseInput) coinsPaiseInput.value = '99';
         }
+        const coinsRow = coinsRsInput?.closest('tr');
+        if (coinsRow) coinsRow.classList.toggle('has-notes', coinsRs > 0 || coinsPaise > 0);
 
         const totalPaise = (notesRs * 100) + (coinsRs * 100) + coinsPaise;
         const totalRs = Math.floor(totalPaise / 100);
@@ -295,6 +299,28 @@ class ChallanApp {
         this.updateAmountDisplay(totalAmount, false);
     }
 
+    adjustCashCount(inputId, delta) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+
+        const current = parseInt(input.value, 10);
+        const base = Number.isFinite(current) && current >= 0 ? current : 0;
+        const next = Math.max(0, base + delta);
+
+        if (delta > 0) {
+            const unitValue = inputId.startsWith('denom-')
+                ? parseInt(inputId.replace('denom-', ''), 10)
+                : 1;
+            if (this.transactionData.amount + (unitValue * delta) > 1000000) {
+                this.showNotification('Maximum amount exceeded', 'warning');
+                return;
+            }
+        }
+
+        input.value = next === 0 ? '' : String(next);
+        this.recalculateCashDetails();
+    }
+
     clearCashDetails(resetAmount = true) {
         const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
         denominations.forEach((denom) => {
@@ -302,10 +328,15 @@ class ChallanApp {
             const rsCell = document.getElementById(`denom-rs-${denom}`);
             if (input) input.value = '';
             if (rsCell) rsCell.textContent = '0';
+            const row = input?.closest('tr');
+            if (row) row.classList.remove('has-notes');
         });
         const coinsRsInput = document.getElementById('coins-rs-input');
         const coinsPaiseInput = document.getElementById('coins-paise-input');
-        if (coinsRsInput) coinsRsInput.value = '';
+        if (coinsRsInput) {
+            coinsRsInput.value = '';
+            coinsRsInput.closest('tr')?.classList.remove('has-notes');
+        }
         if (coinsPaiseInput) coinsPaiseInput.value = '';
 
         const totalCountCell = document.getElementById('cash-total-count');
@@ -1586,6 +1617,10 @@ function clearAmount() {
 
 function clearCashDetails() {
     window.challanApp.clearCashDetails();
+}
+
+function adjustCashCount(inputId, delta) {
+    window.challanApp.adjustCashCount(inputId, delta);
 }
 
 function proceedToConfirmation() {
