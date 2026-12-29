@@ -7,6 +7,7 @@ window.challanI18n.addTamil({
     'Account numbers do not match': 'கணக்கு எண்கள் பொருந்தவில்லை.',
     'Please enter a valid account holder name': 'சரியான கணக்குதாரர் பெயரை உள்ளிடவும்.',
     'Please enter the amount using the keypad or voice input.': 'எண் விசைப்பலகை அல்லது குரல் உள்ளீட்டைப் பயன்படுத்தித் தொகையை உள்ளிடவும்.',
+    'Please enter the amount using cash details or voice input.': 'பண விவரங்கள் அல்லது குரல் உள்ளீட்டைப் பயன்படுத்தித் தொகையை உள்ளிடவும்.',
     'Use Text to edit paise, or press Clear to enter a new amount.': 'பைசாவை மாற்ற உரை முறையைப் பயன்படுத்தவும். புதிய தொகையை உள்ளிட அழி என்பதை அழுத்தவும்.',
     'Maximum amount exceeded': 'அதிகபட்சத் தொகையைத் தாண்டிவிட்டீர்கள்.',
     'Enter ₹0.01 to ₹10,00,000 with up to two decimal places.': '₹0.01 முதல் ₹10,00,000 வரை, அதிகபட்சம் இரண்டு தசம இலக்கங்களுடன் உள்ளிடவும்.',

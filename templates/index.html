@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=voice-cash-1">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=deposit-methods-1">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
     <style>
@@ -260,15 +260,15 @@
                         </div>
                         
                         <div class="input-methods">
-                            <button class="method-btn active" type="button" data-input-method="keypad">
+                            <button class="method-btn active" id="keypad-method-btn" type="button" data-input-method="keypad">
                                 <span class="method-icon">🔢</span>
                                 <span class="method-text" data-i18n="Keypad">Keypad</span>
                             </button>
-                            <button class="method-btn" type="button" data-input-method="voice">
+                            <button class="method-btn" id="voice-method-btn" type="button" data-input-method="voice">
                                 <span class="method-icon">🎤</span>
                                 <span class="method-text" data-i18n="Voice">Voice</span>
                             </button>
-                            <button class="method-btn" type="button" data-input-method="text">
+                            <button class="method-btn" id="text-method-btn" type="button" data-input-method="text">
                                 <span class="method-icon">⌨️</span>
                                 <span class="method-text" data-i18n="Text">Text</span>
                             </button>
@@ -662,11 +662,11 @@
 
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
-    <script src="{% static 'js/localization.js' %}?v=voice-cash-1"></script>
-    <script src="{% static 'js/localization-messages.js' %}?v=voice-cash-1"></script>
-    <script src="{% static 'js/app.js' %}?v=voice-cash-1"></script>
+    <script src="{% static 'js/localization.js' %}?v=deposit-methods-1"></script>
+    <script src="{% static 'js/localization-messages.js' %}?v=deposit-methods-1"></script>
+    <script src="{% static 'js/app.js' %}?v=deposit-methods-1"></script>
     <script src="{% static 'js/scanner.js' %}?v=i18n-1"></script>
-    <script src="{% static 'js/voice.js' %}?v=voice-cash-1"></script>
+    <script src="{% static 'js/voice.js' %}?v=deposit-methods-1"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/utils.js' %}"></script>
 </body>
