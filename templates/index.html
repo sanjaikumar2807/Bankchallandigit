@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=remove-speak-notes-1">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=keypad-voice-1">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
     <style>
@@ -300,6 +300,21 @@
                                 <button class="quick-amount-btn" onclick="setAmount(1000)">₹1,000</button>
                                 <button class="quick-amount-btn" onclick="setAmount(2000)">₹2,000</button>
                                 <button class="quick-amount-btn" onclick="setAmount(5000)">₹5,000</button>
+                            </div>
+
+                            <div class="keypad-voice-bar">
+                                <button type="button" class="keypad-voice-btn" id="keypad-voice-btn" onclick="toggleKeypadVoiceInput()">
+                                    <span aria-hidden="true">🎤</span>
+                                    <span data-i18n="Tap to Speak Amount">Tap to Speak Amount</span>
+                                </button>
+                                <button type="button" class="keypad-hear-btn" id="keypad-hear-btn" onclick="hearEnteredAmount()">
+                                    <span aria-hidden="true">🔊</span>
+                                    <span data-i18n="Hear Amount">Hear Amount</span>
+                                </button>
+                            </div>
+                            <div class="voice-status keypad-voice-status" id="keypad-voice-status">
+                                <div class="status-indicator"></div>
+                                <span class="status-text" data-i18n="Ready to listen">Ready to listen</span>
                             </div>
                         </div>
                         
@@ -652,11 +667,11 @@
 
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
-    <script src="{% static 'js/localization.js' %}?v=help-text-1"></script>
-    <script src="{% static 'js/localization-messages.js' %}?v=remove-speak-notes-1"></script>
-    <script src="{% static 'js/app.js' %}?v=remove-speak-notes-1"></script>
+    <script src="{% static 'js/localization.js' %}?v=keypad-voice-1"></script>
+    <script src="{% static 'js/localization-messages.js' %}?v=keypad-voice-1"></script>
+    <script src="{% static 'js/app.js' %}?v=keypad-voice-1"></script>
     <script src="{% static 'js/scanner.js' %}?v=i18n-1"></script>
-    <script src="{% static 'js/voice.js' %}?v=remove-speak-notes-1"></script>
+    <script src="{% static 'js/voice.js' %}?v=keypad-voice-1"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/utils.js' %}"></script>
 </body>

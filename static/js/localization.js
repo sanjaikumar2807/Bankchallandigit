@@ -53,6 +53,7 @@
         "Clear Cash Details": "பண விவரங்களை அழி",
         "Clear": "அழி",
         "Tap to Speak Amount": "தொகையைச் சொல்லத் தட்டவும்",
+        "Hear Amount": "தொகையைக் கேட்க",
         "Ready to listen": "கேட்கத் தயார்",
         "Say the amount clearly:": "தொகையைத் தெளிவாகச் சொல்லுங்கள்:",
         "\"One thousand rupees\"": "\"1000 ரூபாய்\"",

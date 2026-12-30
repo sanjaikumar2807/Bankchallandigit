@@ -240,6 +240,10 @@ class ChallanApp {
     }
 
     cancelAmountSpeechTimers() {
+        if (this._keypadSpeechTimer) {
+            clearTimeout(this._keypadSpeechTimer);
+            this._keypadSpeechTimer = null;
+        }
         if (this._textSpeechTimer) {
             clearTimeout(this._textSpeechTimer);
             this._textSpeechTimer = null;
@@ -247,6 +251,38 @@ class ChallanApp {
         if (this._cashSpeechTimer) {
             clearTimeout(this._cashSpeechTimer);
             this._cashSpeechTimer = null;
+        }
+    }
+
+    scheduleKeypadAmountSpeech(amount) {
+        if (this._keypadSpeechTimer) {
+            clearTimeout(this._keypadSpeechTimer);
+            this._keypadSpeechTimer = null;
+        }
+        if (!this.voiceEnabled || !(amount > 0)) return;
+        this._keypadSpeechTimer = setTimeout(() => {
+            this._keypadSpeechTimer = null;
+            this.announceKeypadAmount(amount);
+        }, 700);
+    }
+
+    announceKeypadAmount(amount, { force = false } = {}) {
+        if (!this.voiceEnabled || !(amount > 0)) return;
+        if (!force && this._lastAnnouncedKeypadAmount === amount) return;
+        this._lastAnnouncedKeypadAmount = amount;
+        this.speakText('Amount entered: {amount} rupees', {
+            amount: this.formatNumberForSpeech(amount)
+        });
+    }
+
+    hearEnteredAmount() {
+        this.cancelAmountSpeechTimers();
+        const amount = Number(this.transactionData.amount || 0);
+        if (amount > 0) {
+            this.announceKeypadAmount(amount, { force: true });
+        } else {
+            this.showNotification('Please enter a valid amount', 'warning');
+            this.speakText('Please enter a valid amount');
         }
     }
 
@@ -773,6 +809,9 @@ class ChallanApp {
     
     // Amount Input Methods
     setInputMethod(method) {
+        if (this.isListening) {
+            this.stopVoiceInput();
+        }
         if (this.transactionData.type === 'deposit') {
             method = 'cash-details';
         } else if (method === 'cash-details') {
@@ -819,24 +858,23 @@ class ChallanApp {
         this.transactionData.cashDetails = null;
         this.transactionData.amount = parseInt(newAmount, 10);
         this.updateAmountDisplay(this.transactionData.amount);
-        
-        // Voice feedback for large amounts
-        if (this.voiceEnabled && this.transactionData.amount > 0 && this.transactionData.amount % 1000 === 0) {
-            this.speakNumber(this.transactionData.amount);
-        }
+        this.scheduleKeypadAmountSpeech(this.transactionData.amount);
     }
     
     setAmount(amount, { announce = true } = {}) {
+        this.cancelAmountSpeechTimers();
         this.transactionData.cashDetails = null;
         this.transactionData.amount = amount;
         this.updateAmountDisplay(amount);
         
         if (announce && this.voiceEnabled) {
-            this.speakNumber(amount);
+            this.announceKeypadAmount(amount, { force: true });
         }
     }
     
     clearAmount() {
+        this.cancelAmountSpeechTimers();
+        this._lastAnnouncedKeypadAmount = null;
         this.clearCashDetails(false);
         this.transactionData.amount = 0;
         this.updateAmountDisplay(0);
@@ -859,13 +897,21 @@ class ChallanApp {
     }
     
     resetAmountInput() {
+        if (this.isListening) {
+            this.stopVoiceInput();
+        }
         this.cancelAmountSpeechTimers();
+        this._lastAnnouncedKeypadAmount = null;
         this._lastAnnouncedTextAmount = null;
         this.clearCashDetails(false);
         this.transactionData.amount = 0;
         const textInput = document.getElementById('amount-text-input');
         if (textInput) textInput.value = '';
         this.setTextAmountHint('default', 'Type amount in words (e.g. "five hundred") or numbers (e.g. 500)');
+        ['#voice-status .status-text', '#keypad-voice-status .status-text'].forEach((selector) => {
+            const el = document.querySelector(selector);
+            if (el) setChallanText(el, 'Ready to listen');
+        });
         this.updateAmountDisplay(0);
         
         // Reset to default input method for the selected transaction type
@@ -874,6 +920,10 @@ class ChallanApp {
     }
     
     proceedToConfirmation() {
+        if (this.isListening) {
+            this.stopVoiceInput();
+        }
+        this.cancelAmountSpeechTimers();
         const amount = this.transactionData.amount;
         if (!(amount > 0 && amount <= MAX_TRANSACTION_AMOUNT)) {
             this.showNotification('Enter ₹0.01 to ₹1,00,00,00,000 with up to two decimal places.', 'error');
@@ -1526,20 +1576,35 @@ class ChallanApp {
     }
     
     // Voice Input for Amount
-    toggleVoiceInput() {
+    getActiveVoiceControls() {
+        const boxId = this._voiceTarget === 'keypad' ? 'keypad-voice-status' : 'voice-status';
+        const btnId = this._voiceTarget === 'keypad' ? 'keypad-voice-btn' : 'voice-btn';
+        const box = document.getElementById(boxId);
+        return {
+            btn: document.getElementById(btnId),
+            indicator: box?.querySelector('.status-indicator'),
+            statusText: box?.querySelector('.status-text'),
+        };
+    }
+
+    toggleVoiceInput(target = 'amount') {
         if (!this.recognition) {
             this.initSpeechRecognition();
         }
         
-        if (this.isListening && this._voiceTarget === 'amount') {
+        if (this.isListening && this._voiceTarget === target) {
             this.stopVoiceInput();
         } else {
             if (this.isListening) {
                 this.stopVoiceInput();
             }
-            this._voiceTarget = 'amount';
+            this._voiceTarget = target;
             this.startVoiceInput();
         }
+    }
+
+    toggleKeypadVoiceInput() {
+        this.toggleVoiceInput('keypad');
     }
     
     initSpeechRecognition() {
@@ -1559,7 +1624,7 @@ class ChallanApp {
                 if (!lastResult.isFinal) {
                     const interim = lastResult[0]?.transcript?.trim();
                     if (interim) {
-                        const statusText = document.querySelector('#voice-status .status-text');
+                        const { statusText } = this.getActiveVoiceControls();
                         if (statusText) {
                             statusText.removeAttribute('data-i18n');
                             statusText.textContent = `"${interim}"`;
@@ -1602,13 +1667,9 @@ class ChallanApp {
         window.speechSynthesis?.cancel();
         this.cancelAmountSpeechTimers();
 
-        const voiceBtn = document.getElementById('voice-btn');
-        const voiceStatus = document.getElementById('voice-status');
-        const statusIndicator = voiceStatus?.querySelector('.status-indicator');
-        const statusText = voiceStatus?.querySelector('.status-text');
-        
-        if (voiceBtn) voiceBtn.classList.add('listening');
-        if (statusIndicator) statusIndicator.classList.add('active');
+        const { btn, indicator, statusText } = this.getActiveVoiceControls();
+        if (btn) btn.classList.add('listening');
+        if (indicator) indicator.classList.add('active');
         if (statusText) setChallanText(statusText, 'Listening...');
         
         this.isListening = true;
@@ -1622,13 +1683,9 @@ class ChallanApp {
     }
     
     stopVoiceInput({ fromEvent = false } = {}) {
-        const voiceBtn = document.getElementById('voice-btn');
-        const voiceStatus = document.getElementById('voice-status');
-        const statusIndicator = voiceStatus?.querySelector('.status-indicator');
-        const statusText = voiceStatus?.querySelector('.status-text');
-        
-        if (voiceBtn) voiceBtn.classList.remove('listening');
-        if (statusIndicator) statusIndicator.classList.remove('active');
+        const { btn, indicator, statusText } = this.getActiveVoiceControls();
+        if (btn) btn.classList.remove('listening');
+        if (indicator) indicator.classList.remove('active');
         if (statusText && this.isListening && !statusText.textContent.startsWith('₹')) {
             setChallanText(statusText, 'Ready to listen');
         }
@@ -1747,7 +1804,7 @@ class ChallanApp {
                         minimumFractionDigits: Number.isInteger(totalAmount) ? 0 : 2,
                         maximumFractionDigits: 2
                     });
-                    const statusText = document.querySelector('#voice-status .status-text');
+                    const { statusText } = this.getActiveVoiceControls();
                     if (statusText) {
                         statusText.removeAttribute('data-i18n');
                         statusText.textContent = `₹${formatted} ("${candidate}")`;
@@ -1773,7 +1830,7 @@ class ChallanApp {
             }
         }
 
-        const statusText = document.querySelector('#voice-status .status-text');
+        const { statusText } = this.getActiveVoiceControls();
 
         if (amount !== null && amount > MAX_TRANSACTION_AMOUNT) {
             if (statusText) setChallanText(statusText, 'Ready to listen');
@@ -2399,6 +2456,14 @@ function speakEnglishHelp() {
 
 function toggleVoiceInput() {
     window.challanApp.toggleVoiceInput();
+}
+
+function toggleKeypadVoiceInput() {
+    window.challanApp.toggleKeypadVoiceInput();
+}
+
+function hearEnteredAmount() {
+    window.challanApp.hearEnteredAmount();
 }
 
 // Modal close on outside click

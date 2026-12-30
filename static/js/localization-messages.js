@@ -94,6 +94,7 @@ window.challanI18n.addTamil({
     'Enter valid amount in words (e.g. "five hundred") or numbers (e.g. 500)': 'சரியான தொகையை ஆங்கில எழுத்தில் (எ.கா. "five hundred") அல்லது எண்ணில் (எ.கா. 500) உள்ளிடவும்',
     'Amount set to {amount} rupees': 'தொகை {amount} ரூபாயாக அமைக்கப்பட்டது.',
     'Amount entered: {amount} rupees': 'உள்ளிடப்பட்ட தொகை: {amount} ரூபாய்.',
+    'Please enter a valid amount': 'சரியான தொகையை உள்ளிடவும்.',
     '{count} note of {denom} rupees': '{denom} ரூபாய் {count} நோட்டு',
     '{count} notes of {denom} rupees': '{denom} ரூபாய் {count} நோட்டுகள்',
     '{rs} rupees {paise} paise in coins': 'நாணயங்கள் {rs} ரூபாய் {paise} பைசா',
