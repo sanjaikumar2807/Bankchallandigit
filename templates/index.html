@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=passbook-3">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
-    <link rel="stylesheet" href="{% static 'css/passbook.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'css/scanner-popup.css' %}?v=1">
     <style>
         /* Loading Spinner Overlay */
         .loading-overlay {
@@ -121,7 +121,7 @@
                     
                     {% if show_passbook %}
                     <section class="usb-welcome" aria-live="polite">
-                        <p id="welcome-usb-status" data-i18n="Scan your passbook with a USB reader to see your account details.">Scan your passbook with a USB reader to see your account details.</p>
+                        <p id="welcome-usb-status">Scan your passbook with a USB reader to see your account details.</p>
                         <div id="welcome-passbook" hidden>
                             <div><span data-i18n="Account Number">Account Number</span><strong id="welcome-passbook-number"></strong></div>
                             <div><span data-i18n="Account Holder Name">Account Holder Name</span><strong id="welcome-passbook-name"></strong></div>
@@ -184,21 +184,7 @@
                     </div>
                     
                     <div class="account-input-section">
-                        <div class="entry-methods">
-                            <button type="button" onclick="startBarcodeScanner()" aria-haspopup="dialog" aria-controls="scanner-section">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 8v8m3-8v8m4-8v8m3-8v8"/></svg>
-                                <span data-i18n="Scan Passbook">Scan Passbook</span>
-                            </button>
-                            <button type="button" onclick="document.getElementById('account-number').focus()">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h1m3 0h1m3 0h1m3 0h.1M6 12h1m3 0h1m3 0h1m3 0h.1M8 15h8"/></svg>
-                                <span data-i18n="Manual Entry">Manual Entry</span>
-                            </button>
-                        </div>
-                        {% if show_passbook %}<p id="usb-scan-status" role="status" aria-live="polite" data-i18n="USB reader connected? Scan your passbook directly.">USB reader connected? Scan your passbook directly.</p>{% endif %}
-                        <div class="match-title" role="status">
-                            <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path d="m9 16 5 5 10-11"/></svg>
-                            <span data-i18n="Passbook matched">Passbook matched</span>
-                        </div>
+                        {% if show_passbook %}<p id="usb-scan-status" role="status" aria-live="polite">Type your account details or scan your passbook with a USB reader.</p>{% endif %}
                         <div class="input-group">
                             <label class="input-label" for="account-number" data-i18n="Account Number">Account Number</label>
                             <div class="input-with-scan">
@@ -210,8 +196,8 @@
                                        placeholder="Enter 12-digit account number" data-i18n-placeholder="Enter 12-digit account number"
                                        maxlength="12"
                                        pattern="[0-9]{12}">
-                                <button class="scan-btn" type="button" onclick="startBarcodeScanner()" aria-controls="scanner-section">
-                                    <svg class="scan-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
+                                <button class="scan-btn" type="button" onclick="startBarcodeScanner()" aria-haspopup="dialog" aria-controls="scanner-section">
+                                    <span class="scan-icon" aria-hidden="true">📷</span>
                                     <span class="scan-text" data-i18n="Scan">Scan</span>
                                 </button>
                             </div>
@@ -238,7 +224,6 @@
                         
                         
                         <div id="passbook-result" hidden>
-                            <button type="button" class="control-btn" onclick="startBarcodeScanner()" data-i18n="Scan Again">Scan Again</button>
                             <button type="button" class="control-btn primary" onclick="stopScanner()" data-i18n="Close">Close</button>
                         </div>
                         {% csrf_token %}
@@ -703,9 +688,9 @@
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
     <script src="{% static 'js/localization.js' %}?v=keypad-voice-1"></script>
-    <script src="{% static 'js/localization-messages.js' %}?v=passbook-ui-1"></script>
+    <script src="{% static 'js/localization-messages.js' %}?v=auto-passbook-1"></script>
     <script src="{% static 'js/app.js' %}?v=keypad-voice-1"></script>
-    <script src="{% static 'js/scanner.js' %}?v=passbook-ui-1"></script>
+    <script src="{% static 'js/scanner.js' %}?v=auto-passbook-1"></script>
     <script src="{% static 'js/voice.js' %}?v=keypad-voice-1"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/utils.js' %}"></script>

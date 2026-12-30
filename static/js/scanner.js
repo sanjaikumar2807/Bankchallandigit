@@ -40,6 +40,10 @@ function releaseScannerCamera(video) {
     if (video) video.srcObject = null;
 }
 
+let autoScanTimer;
+let lastPassbook = '';
+let retryAfter = 0;
+
 async function startBarcodeScanner() {
     const section = document.getElementById('scanner-section');
     const video = document.getElementById('scanner-video');
@@ -68,7 +72,16 @@ async function startBarcodeScanner() {
         video.srcObject = stream;
         await video.play();
         if (request === lookupVersion) {
-            setScannerStatus('Hold the QR code or barcode inside the frame and press Capture.', false);
+            if (usbStatus) {
+                setScannerStatus('Hold your passbook barcode steady for automatic scanning. For a receipt, press Capture.', false);
+                autoScanTimer = setInterval(() => {
+                    if (request === lookupVersion && section.open && !document.hidden) {
+                        captureScan(true);
+                    }
+                }, 350);
+            } else {
+                setScannerStatus('Hold the QR code or barcode inside the frame and press Capture.', false);
+            }
         }
     } catch (error) {
         if (request !== lookupVersion) return;
@@ -80,11 +93,11 @@ async function startBarcodeScanner() {
     }
 }
 
-async function captureScan() {
+async function captureScan(automatic = false) {
     if (lookupPending) return;
     const video = document.getElementById('scanner-video');
     if (!video?.srcObject || !video.videoWidth || video.readyState < 2) {
-        setScannerStatus('Wait for the camera preview or use the lookup field below.');
+        if (!automatic) setScannerStatus('Wait for the camera preview or use the lookup field below.');
         return;
     }
 
@@ -110,14 +123,19 @@ async function captureScan() {
         } catch { /* Retry a sideways passbook. */ }
     }
     if (!reference) {
-        setScannerStatus('No readable code found. Hold it steady and press Capture again.');
+        if (!automatic) setScannerStatus('No readable code found. Hold it steady and press Capture again.');
         return;
     }
+    // Leave receipt QR codes and ordinary account barcodes to explicit Capture.
+    if (automatic && !/^IOB[0-9]{15}$/i.test(reference)) return;
     if (/^IOB/i.test(reference)) {
         if (!usbStatus) {
             setScannerStatus('Open the local website for passbook lookup.');
             return;
         }
+        if (automatic && lastPassbook === reference && Date.now() < retryAfter) return;
+        lastPassbook = reference;
+        retryAfter = Date.now() + 5000;
         setScannerStatus('Reading passbook…', false);
         return lookupPassbook(reference.toUpperCase());
     }
@@ -241,6 +259,9 @@ function showPassbook(data) {
 }
 
 function stopScanner() {
+    clearInterval(autoScanTimer);
+    lastPassbook = '';
+    retryAfter = 0;
     releaseScannerCamera(document.getElementById('scanner-video'));
     const section = document.getElementById('scanner-section');
     if (section?.open) section.close();

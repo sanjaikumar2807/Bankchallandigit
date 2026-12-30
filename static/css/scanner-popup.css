@@ -1,0 +1,46 @@
+#scanner-section .scanner-controls button { flex: 1; font-size: 17px; border-radius: 12px; }
+#scanner-section {
+    margin: auto;
+    width: min(530px, 94vw);
+    max-height: 94dvh;
+    overflow: auto;
+    padding: clamp(16px, 3vw, 26px);
+    border: 0;
+    border-radius: 22px;
+    color: var(--ink);
+    background: white;
+    box-shadow: 0 30px 95px #03152959;
+}
+#scanner-section::backdrop { background: #061931ad; backdrop-filter: blur(7px); }
+.scanner-heading { justify-content: space-between; margin-bottom: 16px; }
+.scanner-heading h2 { font-size: clamp(19px, 4vw, 25px); margin: 0; }
+.scanner-heading button { background: #edf3fb; color: var(--ink); border-radius: 50%; border: none; width: 44px; height: 44px; flex: none; cursor: pointer; font-size: 27px; }
+#scanner-section .scanner-container { max-width: none; background: #10273d; border-radius: 16px; }
+#scanner-video { display: block; height: clamp(175px, 36dvh, 310px); background: #10273d; }
+#scanner-section .scan-frame {
+    width: 83%;
+    height: 54%;
+    border: 1px solid #74f9bd80;
+    border-radius: 8px;
+    box-shadow: 0 0 0 800px #03162875;
+}
+#scanner-section .scan-frame::before, #scanner-section .scan-frame::after { border-color: #58f5ac; }
+.scan-frame i {
+    position: absolute;
+    inset: 8% 3% auto;
+    height: 2px;
+    background: #56ffb5;
+    box-shadow: 0 0 9px #26ff98;
+    animation: scan-sweep 1.7s ease-in-out infinite alternate;
+}
+@keyframes scan-sweep { to { top: 92%; } }
+#scanner-section #scanner-status { margin: 16px auto; color: #405c78; font-size: 16px; line-height: 1.5; }
+#scanner-section #scanner-status[data-error=true] { color: #b42318; font-weight: 600; }
+
+#scanner-section { --ink: #112f54; }
+#scanner-section .scanner-heading { display: flex; align-items: center; gap: 12px; }
+#scanner-section .control-btn.primary { background: #125dcc; border-color: #125dcc; }
+#scanner-section button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+    #scanner-section .scan-frame i { animation: none; top: 50%; }
+}

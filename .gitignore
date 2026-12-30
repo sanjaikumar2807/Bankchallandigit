@@ -209,6 +209,7 @@ config/local.py
 .env.local
 passbooks.local.json
 old-ui-before-scanner-redesign.zip
+navy-scanner-ui.zip
 .env.production
 
 # Node modules (if using npm)

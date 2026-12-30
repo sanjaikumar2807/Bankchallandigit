@@ -1,4 +1,5 @@
 window.challanI18n.addTamil({
+    'Hold your passbook barcode steady for automatic scanning. For a receipt, press Capture.': 'பாஸ்புக் பார்கோடை அசையாமல் காட்டினால் தானாக ஸ்கேன் ஆகும். ரசீதுக்கு படமெடு என்பதை அழுத்தவும்.',
     'Scan Passbook': 'பாஸ்புக் ஸ்கேன்',
     'Scan your passbook': 'பாஸ்புக்கை ஸ்கேன் செய்யவும்',
     'Manual Entry': 'கையால் உள்ளிடு',
