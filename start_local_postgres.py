@@ -55,19 +55,28 @@ def verify_database(connection):
 
 def main():
     database_url = configured_local_database_url()
-    if database_url is None:
+    import psycopg2
+
+    while True:
         try:
-            password = getpass('Enter the PostgreSQL password for challan_app: ')
+            if database_url is None:
+                password = getpass('Enter the PostgreSQL password for challan_app: ')
+                if not password:
+                    return 1
+                database_url = local_database_url(password)
+                del password
+            psycopg2.connect(database_url, connect_timeout=5).close()
+            print('PostgreSQL login successful.')
+            break
+        except psycopg2.OperationalError as error:
+            if 'password authentication failed' not in str(error):
+                print('Cannot connect to bank_challan on 127.0.0.1:5432.', file=sys.stderr)
+                return 1
+            print('PostgreSQL rejected the challan_app password. Try again or press Ctrl+C.')
+            database_url = None
         except (EOFError, KeyboardInterrupt):
             print('\nWebsite start cancelled.')
             return 1
-
-        if not password:
-            print('Enter the password you set for challan_app.', file=sys.stderr)
-            return 1
-
-        database_url = local_database_url(password)
-        del password
 
     os.environ['DATABASE_URL'] = database_url
     del database_url
@@ -80,6 +89,11 @@ def main():
     from django.core.management import call_command
     from django.db import OperationalError, connection
 
+    dual = '--mysql' in sys.argv
+    if dual:
+        from django.conf import settings
+        from mysql_copy import configure_mysql
+        configure_mysql(settings.DATABASES)
     django.setup()
 
     try:
@@ -98,6 +112,9 @@ def main():
     print(f'Connected to local PostgreSQL database {DATABASE_NAME}.')
     call_command('migrate', interactive=False)
     call_command('seed_demo_data', local_postgres=True)
+    if dual:
+        from mysql_copy import start_copy
+        start_copy()
     call_command('runserver', '127.0.0.1:8000', use_reloader=False)
     return 0
 

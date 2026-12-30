@@ -3,9 +3,10 @@ URL configuration for challan application.
 """
 
 from django.urls import path
-from . import views
+from . import passbooks, views
 
 urlpatterns = [
+    path('passbook/scan/', passbooks.lookup, name='passbook_scan'),
     # Transaction endpoints
     path('transaction/create/', views.create_transaction, name='create_transaction'),
     path('transaction/validate/', views.validate_account, name='validate_account'),

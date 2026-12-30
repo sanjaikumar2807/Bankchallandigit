@@ -207,6 +207,8 @@ temp/
 secrets.json
 config/local.py
 .env.local
+passbooks.local.json
+old-ui-before-scanner-redesign.zip
 .env.production
 
 # Node modules (if using npm)

@@ -83,3 +83,45 @@ python manage.py test tests.browser_demo
 - Scan a saved challan's QR code or a sample account barcode from the account screen. The manual lookup field is available without camera access.
 - The language selector switches the interface, messages, receipt and transaction history between English and Tamil. The browser remembers the choice. Keypad and text entry are available, and voice input depends on browser support and microphone permission.
 - Browser printing. Where available, choose **Save as PDF** in the print dialog. Dedicated banking hardware and real bank integration are outside the prototype scope.
+
+## Local PostgreSQL and MySQL copy
+
+Run Start-Dual-Database.cmd from the project folder. Enter the local PostgreSQL
+password, then the MySQL username and password when prompted. Use a MySQL
+account with permission to create and manage bank_challan_mirror on
+127.0.0.1 port 3306. Reserve this schema for this project's copy only.
+The original Start-Local-Website.cmd continues to use PostgreSQL alone.
+
+The dual launcher runs the usual local migrations and demo seeding, then
+copies all seven challan models before serving the website. Check for
+"Initial MySQL copy complete" and refresh the schema in MySQL Workbench.
+Compare SELECT COUNT(*) FROM transactions in both databases.
+
+PostgreSQL handles all application reads and writes. While the dual launcher
+runs, a worker scans the source again 10 seconds after each pass and retries
+failed passes. This is intended for small local datasets. Inserts and updates
+are asynchronous. Deleted records remain in MySQL, so reusing a unique value
+from a deleted row can block a sync. Do not edit the copy manually. Django
+auth and admin tables are excluded. Protect both databases as sensitive data.
+
+For first-time setup open Setup-Challan-MySQL.sql in Workbench as the local
+administrator. Execute the full file once. Save the generated password from
+the result grid privately for challan_mirror_app. Never share the result grid.
+Start-Dual-Database.cmd uses this MySQL account by default. Compare the seven
+startup counts with Check-Challan-MySQL.sql in Workbench. The counts can be
+higher in MySQL for retained rows or if data changed since startup.
+
+## Local passbook scanner
+
+On Windows, store the barcode directory outside the repository at
+`%LOCALAPPDATA%\BankChallan\passbooks.local.json`. Use a JSON object mapping
+each full barcode to a display name, for example
+`{"IOB012345678901234": "Demo Customer"}`. Use synthetic records for demos.
+The directory is local to each laptop and is excluded from source control.
+
+Open the Django site on 127.0.0.1. Scan with a USB keyboard-mode reader on
+the welcome or account screen, or select Scan Passbook and Capture on the
+account screen. A matching IOB code displays the 15-digit account number
+and name for 20 seconds. This lookup does not authenticate a customer or
+enable transactions for 15-digit accounts. Manual transactions still use
+the existing 12-digit format.

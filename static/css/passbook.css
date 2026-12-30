@@ -1,0 +1,140 @@
+#account-screen {
+    --ink: #112f54;
+    --accent: #125dcc;
+    --edge: #d5e1ef;
+}
+#account-screen .screen-content { max-width: 690px; }
+#account-screen .screen-header { margin-bottom: 18px; }
+#account-screen .account-input-section {
+    background: white;
+    border: 1px solid var(--edge);
+    border-radius: 22px;
+    padding: clamp(16px, 3vw, 30px);
+    box-shadow: 0 12px 36px #132e5010;
+    color: var(--ink);
+}
+.entry-methods, .scanner-heading, #passbook-result:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.entry-methods button, #account-screen .scan-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: row;
+    gap: 9px;
+    min-height: 52px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font: inherit;
+    font-weight: 600;
+    font-size: 16px;
+    cursor: pointer;
+    background: var(--ink);
+    color: white;
+    border: 1px solid var(--ink);
+}
+.entry-methods button { flex: 1; align-self: stretch; }
+.entry-methods button + button { background: #f3f7fc; color: var(--ink); border-color: var(--edge); }
+.entry-methods svg, #account-screen .scan-icon {
+    width: 23px;
+    height: 23px;
+    flex-shrink: 0;
+    margin: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#account-screen .scan-btn, #account-screen .control-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+#account-screen button:hover { filter: brightness(.94); }
+#account-screen button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
+#usb-scan-status { text-align: center; font-size: 15px; color: #49647f; margin: 12px 0; }
+#account-screen .input-group { margin: 16px 0 0; }
+#account-screen .input-label { color: var(--ink); font-size: 16px; margin-bottom: 6px; }
+#account-screen .large-input {
+    min-height: 52px;
+    font-size: 18px;
+    padding: 12px 14px;
+    border: 1px solid #bbcce0;
+    border-radius: 11px;
+}
+#account-screen .large-input:focus { outline: 3px solid #125dcc26; border-color: var(--accent); }
+#account-screen .barcode-lookup-section { background: #f3f7fc; border-radius: 12px; font-size: 15px; }
+#account-screen .action-buttons { margin-top: 18px; }
+#account-screen .action-btn.primary { width: 100%; max-width: none; background: var(--ink); border-radius: 14px; font-size: 21px; line-height: 1.4; padding: 14px; }
+#account-screen .match-title { display: none; }
+#account-screen.passbook-visible :is(.entry-methods, #usb-scan-status, .scan-btn) { display: none; }
+#account-screen.passbook-visible .match-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: #09674b;
+    font-weight: 700;
+    font-size: 21px;
+}
+.match-title svg { width: 38px; fill: #09815c; animation: match-in .35s ease-out; }
+.match-title path { fill: none; stroke: white; stroke-width: 3; stroke-linecap: round; }
+@keyframes match-in { from { transform: scale(.45); opacity: 0; } }
+#account-screen.passbook-visible .large-input { font-weight: 650; font-size: clamp(18px, 4vw, 23px); }
+#passbook-result:not([hidden]) { margin-top: 22px; flex-wrap: wrap; }
+#passbook-result button, #scanner-section .scanner-controls button { flex: 1; font-size: 17px; border-radius: 12px; }
+#scanner-section {
+    margin: auto;
+    width: min(530px, 94vw);
+    max-height: 94dvh;
+    overflow: auto;
+    padding: clamp(16px, 3vw, 26px);
+    border: 0;
+    border-radius: 22px;
+    color: var(--ink);
+    background: white;
+    box-shadow: 0 30px 95px #03152959;
+}
+#scanner-section::backdrop { background: #061931ad; backdrop-filter: blur(7px); }
+.scanner-heading { justify-content: space-between; margin-bottom: 16px; }
+.scanner-heading h2 { font-size: clamp(19px, 4vw, 25px); margin: 0; }
+.scanner-heading button { background: #edf3fb; color: var(--ink); border-radius: 50%; border: none; width: 44px; height: 44px; flex: none; cursor: pointer; font-size: 27px; }
+#scanner-section .scanner-container { max-width: none; background: #10273d; border-radius: 16px; }
+#scanner-video { display: block; height: clamp(175px, 36dvh, 310px); background: #10273d; }
+#scanner-section .scan-frame {
+    width: 83%;
+    height: 54%;
+    border: 1px solid #74f9bd80;
+    border-radius: 8px;
+    box-shadow: 0 0 0 800px #03162875;
+}
+#scanner-section .scan-frame::before, #scanner-section .scan-frame::after { border-color: #58f5ac; }
+.scan-frame i {
+    position: absolute;
+    inset: 8% 3% auto;
+    height: 2px;
+    background: #56ffb5;
+    box-shadow: 0 0 9px #26ff98;
+    animation: scan-sweep 1.7s ease-in-out infinite alternate;
+}
+@keyframes scan-sweep { to { top: 92%; } }
+#scanner-section #scanner-status { margin: 16px auto; color: #405c78; font-size: 16px; line-height: 1.5; }
+#scanner-section #scanner-status[data-error=true], #usb-scan-status[data-error=true], #welcome-usb-status[data-error=true] { color: #b42318; font-weight: 600; }
+@media (max-width: 520px) {
+    .entry-methods { gap: 6px; }
+    .entry-methods button, #account-screen .scan-btn { flex-direction: column; font-size: 14px; gap: 4px; padding: 8px; }
+    #account-screen .screen-title { font-size: 20px; }
+    #account-screen .large-input { font-size: 16px; padding: 9px; }
+    #account-screen .scan-btn { min-width: 54px; }
+    #account-screen .scan-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #account-screen .action-btn.primary { font-size: 17px; }
+    #account-screen .large-input::placeholder { font-size: 13px; }
+    #account-screen .barcode-lookup-section { padding: 12px; }
+    #account-screen .barcode-lookup-row input { font-size: 14px; padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .scan-frame i, .match-title svg { animation: none; }
+    .scan-frame i { top: 50%; }
+}

@@ -588,6 +588,38 @@ body.accessibility-reduced-motion *::after {
 }
 
 /* Scanner Section */
+#account-screen.passbook-visible .input-group:has(#confirm-account-number),
+#account-screen.passbook-visible .barcode-lookup-section,
+#account-screen.passbook-visible .action-buttons,
+#account-screen.passbook-visible .scan-btn { display: none; }
+#account-screen.passbook-visible .large-input {
+    background: #effaf5;
+    color: #114537;
+    border-color: #369678;
+    font-size: clamp(1rem, 4vw, 1.5rem);
+    letter-spacing: normal;
+    min-width: 0;
+}
+#passbook-result { text-align: center; }
+.usb-welcome {
+    margin: 0 auto 1rem;
+    padding: .85rem 1rem;
+    border: 1px solid #91c6ba;
+    border-radius: 14px;
+    background: #eefaf6;
+    color: #114537;
+    text-align: center;
+}
+.usb-welcome p { margin: 0; }
+#welcome-passbook:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: .75rem;
+}
+#welcome-passbook strong { display: block; font-size: 1.25rem; overflow-wrap: anywhere; }
 .scanner-section {
     margin: var(--spacing-lg) 0;
     padding: var(--spacing-lg);

@@ -706,7 +706,7 @@ class ChallanApp {
     
     // Screen Management
     showScreen(screenId) {
-        if (screenId !== 'account-screen') window.stopScanner?.();
+        if (screenId !== 'account-screen' || this.currentScreen === 'welcome-screen') window.stopScanner?.();
 
         // Hide all screens
         const screens = document.querySelectorAll('.screen');
