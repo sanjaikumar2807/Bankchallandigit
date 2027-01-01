@@ -122,6 +122,7 @@ window.challanI18n.addTamil({
     'Dismiss notification': 'அறிவிப்பை மூடு',
     'Camera scanning is unavailable. Enter the code in the lookup field below.': 'கேமரா ஸ்கேன் வசதி கிடைக்கவில்லை. கீழே உள்ள தேடல் புலத்தில் குறியீட்டை உள்ளிடவும்.',
     'Allow camera access to scan a code.': 'குறியீட்டை ஸ்கேன் செய்யக் கேமரா அனுமதி கொடுக்கவும்.',
+    'Hold your account barcode steady. For a receipt, press Capture.': 'கணக்கு பார்கோடை அசைக்காமல் காட்டவும். ரசீதுக்கு படமெடு என்பதை அழுத்தவும்.',
     'Hold the QR code or barcode inside the frame and press Capture.': 'QR குறியீடு அல்லது பார்கோடைச் சட்டகத்துக்குள் காட்டிப் படமெடு என்பதை அழுத்தவும்.',
     'Camera access was denied. Allow camera access or use the lookup field below.': 'கேமரா அனுமதி மறுக்கப்பட்டது. கேமராவை அனுமதிக்கவும் அல்லது கீழே உள்ள தேடல் புலத்தைப் பயன்படுத்தவும்.',
     'Could not open the camera. Use the lookup field below.': 'கேமராவைத் திறக்க முடியவில்லை. கீழே உள்ள தேடல் புலத்தைப் பயன்படுத்தவும்.',

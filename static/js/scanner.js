@@ -72,16 +72,12 @@ async function startBarcodeScanner() {
         video.srcObject = stream;
         await video.play();
         if (request === lookupVersion) {
-            if (usbStatus) {
-                setScannerStatus('Hold your passbook barcode steady for automatic scanning. For a receipt, press Capture.', false);
-                autoScanTimer = setInterval(() => {
-                    if (request === lookupVersion && section.open && !document.hidden) {
-                        captureScan(true);
-                    }
-                }, 350);
-            } else {
-                setScannerStatus('Hold the QR code or barcode inside the frame and press Capture.', false);
-            }
+            setScannerStatus('Hold your account barcode steady. For a receipt, press Capture.', false);
+            autoScanTimer = setInterval(() => {
+                if (request === lookupVersion && section.open && !document.hidden) {
+                    captureScan(true);
+                }
+            }, 350);
         }
     } catch (error) {
         if (request !== lookupVersion) return;
@@ -126,7 +122,7 @@ async function captureScan(automatic = false) {
         if (!automatic) setScannerStatus('No readable code found. Hold it steady and press Capture again.');
         return;
     }
-    // Leave receipt QR codes and ordinary account barcodes to explicit Capture.
+    if (fillScannedAccount(reference)) return;
     if (automatic && !/^IOB[0-9]{15}$/i.test(reference)) return;
     if (/^IOB/i.test(reference)) {
         if (!usbStatus) {
@@ -308,12 +304,29 @@ async function lookupPassbook(code) {
     }
 }
 
+function fillScannedAccount(reference) {
+    const match = /^(?:IOB)?([0-9]{15})$/i.exec(reference);
+    if (!match) return false;
+    // Keep the private local passbook directory for non-demo passbooks.
+    if (usbStatus && /^IOB/i.test(reference) && match[1] !== DEMO_ACCOUNT_NUMBER) return false;
+    stopScanner();
+    const input = document.getElementById('account-number');
+    document.getElementById('confirm-account-number').value = '';
+    document.getElementById('account-holder-name').value = '';
+    window.challanApp._lastFetchedAccount = null;
+    input.value = match[1];
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.scrollIntoView({ block: 'center' });
+    return true;
+}
+
 async function manualBarcodeLookup() {
     const reference = document.getElementById('manual-barcode-input')?.value.trim();
     if (!reference) {
         window.challanApp.showNotification('Please enter a barcode or account number', 'warning');
         return;
     }
+    if (fillScannedAccount(reference)) return;
     stopScanner();
     if (usbStatus && /^IOB/i.test(reference)) return lookupPassbook(reference.toUpperCase());
     await window.challanApp.scanBarcode(reference);

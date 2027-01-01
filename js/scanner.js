@@ -1,3 +1,4 @@
+let autoScanTimer;
 let cameraRequest = 0;
 
 function setScannerStatus(message) {
@@ -36,7 +37,10 @@ async function startBarcodeScanner() {
         video.srcObject = stream;
         await video.play();
         if (request === cameraRequest) {
-            setScannerStatus('Hold the QR code or barcode inside the frame and press Capture.');
+            setScannerStatus('Hold your account barcode steady. For a receipt, press Capture.');
+            autoScanTimer = setInterval(() => {
+                if (request === cameraRequest && !document.hidden) captureScan(true);
+            }, 350);
         }
     } catch (error) {
         if (request !== cameraRequest) return;
@@ -49,16 +53,17 @@ async function startBarcodeScanner() {
 }
 
 function stopScanner() {
+    clearInterval(autoScanTimer);
     cameraRequest++;
     releaseScannerCamera(document.getElementById('scanner-video'));
     const section = document.getElementById('scanner-section');
     if (section) section.hidden = true;
 }
 
-async function captureScan() {
+async function captureScan(automatic = false) {
     const video = document.getElementById('scanner-video');
     if (!video?.srcObject || !video.videoWidth || video.readyState < 2) {
-        setScannerStatus('Wait for the camera preview or use the lookup field below.');
+        if (!automatic) setScannerStatus('Wait for the camera preview or use the lookup field below.');
         return;
     }
 
@@ -71,10 +76,11 @@ async function captureScan() {
         const reader = new window.ZXingBrowser.BrowserMultiFormatReader();
         reference = reader.decodeFromCanvas(canvas).getText().trim();
     } catch {
-        setScannerStatus('No readable code found. Hold it steady and press Capture again.');
+        if (!automatic) setScannerStatus('No readable code found. Hold it steady and press Capture again.');
         return;
     }
 
+    if (fillScannedAccount(reference) || automatic) return;
     if (!/^[a-z0-9_-]{1,30}$/i.test(reference)) {
         setScannerStatus('Use a sample account barcode or a challan QR code.');
         return;
@@ -84,12 +90,27 @@ async function captureScan() {
     await window.challanApp.scanBarcode(reference);
 }
 
+function fillScannedAccount(reference) {
+    const match = /^(?:IOB)?([0-9]{15})$/i.exec(reference);
+    if (!match) return false;
+    stopScanner();
+    const input = document.getElementById('account-number');
+    document.getElementById('confirm-account-number').value = '';
+    document.getElementById('account-holder-name').value = '';
+    window.challanApp._lastFetchedAccount = null;
+    input.value = match[1];
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.scrollIntoView({ block: 'center' });
+    return true;
+}
+
 async function manualBarcodeLookup() {
     const reference = document.getElementById('manual-barcode-input')?.value.trim();
     if (!reference) {
         window.challanApp.showNotification('Please enter a barcode or account number', 'warning');
         return;
     }
+    if (fillScannedAccount(reference)) return;
     stopScanner();
     await window.challanApp.scanBarcode(reference);
 }

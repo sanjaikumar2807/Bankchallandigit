@@ -34,3 +34,33 @@ class AccountEntryTests(StaticLiveServerTestCase):
                     expect(confirm).to_have_value("026001000034228")
                     expect(name).to_have_value("MR.CHANDRU A E")
                     page.close()
+
+    def test_camera_account_barcode(self):
+        import base64
+        svg = base64.b64encode(Path('static/demo-account.svg').read_bytes()).decode()
+        with sync_playwright() as pw, pw.chromium.launch(channel='chrome') as browser:
+            for url in [self.live_server_url, Path('index.html').resolve().as_uri()]:
+                with self.subTest(url=url):
+                    page = browser.new_page()
+                    page.goto(url, wait_until='domcontentloaded')
+                    page.locator('button[onclick*="deposit"]').first.click()
+                    page.evaluate("""async src => {
+                        const img = new Image();
+                        img.src = src;
+                        await img.decode();
+                        const frame = document.createElement('canvas');
+                        frame.width = 1200;
+                        frame.height = 600;
+                        const ctx = frame.getContext('2d');
+                        ctx.fillStyle = 'white';
+                        ctx.fillRect(0,0,1200,600);
+                        ctx.drawImage(img,60,100,1080,400);
+                        setInterval(() => ctx.drawImage(img,60,100,1080,400), 100);
+                        navigator.mediaDevices.getUserMedia = async () => frame.captureStream(10);
+                    }""", 'data:image/svg+xml;base64,' + svg)
+                    page.locator('.scan-btn').first.click()
+                    expect(page.locator('#account-number')).to_have_value('026001000034228')
+                    expect(page.locator('#confirm-account-number')).to_have_value('026001000034228')
+                    expect(page.locator('#account-holder-name')).to_have_value('MR.CHANDRU A E')
+                    expect(page.locator('#scanner-section')).to_be_hidden()
+                    page.close()
