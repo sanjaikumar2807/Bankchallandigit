@@ -249,7 +249,7 @@
                             <label for="manual-barcode-input" data-i18n="🔍 Or enter a barcode / account number to look up:">🔍 Or enter a barcode / account number to look up:</label>
                             <div class="barcode-lookup-row">
                                 <input type="text" id="manual-barcode-input"
-                                       placeholder="Enter barcode or 12-digit account number" data-i18n-placeholder="Enter barcode or 12-digit account number"
+                                       placeholder="Enter barcode or 15-digit account number" data-i18n-placeholder="Enter barcode or 15-digit account number"
                                        maxlength="30">
                                 <button type="button" onclick="manualBarcodeLookup()" data-i18n="Look up">Look up</button>
                             </div>
@@ -687,7 +687,7 @@
 
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
-    <script src="{% static 'js/localization.js' %}?v=keypad-voice-1"></script>
+    <script src="{% static 'js/localization.js' %}?v=lookup-15"></script>
     <script src="{% static 'js/localization-messages.js' %}?v=auto-passbook-1"></script>
     <script src="{% static 'js/app.js' %}?v=account-5"></script>
     <script src="{% static 'js/scanner.js' %}?v=auto-passbook-1"></script>

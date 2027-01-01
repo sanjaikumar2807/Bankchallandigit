@@ -33,7 +33,7 @@
         "Cancel": "ரத்து செய்",
         "Capture": "படமெடு",
         "🔍 Or enter a barcode / account number to look up:": "🔍 அல்லது தேடுவதற்குப் பட்டைக்குறியீடு அல்லது கணக்கு எண்ணை உள்ளிடவும்:",
-        "Enter barcode or 12-digit account number": "பட்டைக்குறியீடு அல்லது 12 இலக்கக் கணக்கு எண்ணை உள்ளிடவும்",
+        "Enter barcode or 15-digit account number": "பட்டைக்குறியீடு அல்லது 15 இலக்கக் கணக்கு எண்ணை உள்ளிடவும்",
         "Look up": "தேடு",
         "Continue to Amount": "தொகையை உள்ளிடத் தொடர்க",
         "Enter Amount": "தொகையை உள்ளிடவும்",
