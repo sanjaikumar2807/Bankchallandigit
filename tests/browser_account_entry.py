@@ -15,12 +15,18 @@ class AccountEntryTests(StaticLiveServerTestCase):
                     number = page.locator("#account-number")
                     confirm = page.locator("#confirm-account-number")
                     name = page.locator("#account-holder-name")
+                    page.evaluate("""() => {
+                        window.spoken = [];
+                        window.voiceSystem.speak = text => window.spoken.push(text);
+                    }""")
                     number.press_sequentially("026001000034")
                     expect(page.locator("#account-lookup-badge")).to_be_hidden()
                     number.press_sequentially("228")
                     expect(number).to_have_value("026001000034228")
                     expect(confirm).to_have_value("026001000034228")
                     expect(name).to_have_value("MR.CHANDRU A E")
+                    self.assertEqual(page.evaluate("window.spoken"), ["Customer MR.CHANDRU A E verified"])
+                    expect(page.get_by_text("Account verified: MR.CHANDRU A E", exact=True)).to_be_visible()
                     number.press("Backspace")
                     expect(confirm).to_have_value("")
                     expect(name).to_have_value("")

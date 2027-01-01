@@ -177,17 +177,9 @@ class ChallanApp {
                     this.transactionData.accountHolderName = '';
                     this._lastFetchedAccount = null;
                 }
-                if (rawVal === DEMO_ACCOUNT_NUMBER) {
-                    confirmAccountInput.value = rawVal;
-                    nameInput.value = DEMO_ACCOUNT_NAME;
-                    this.transactionData.accountNumber = rawVal;
-                    this.transactionData.accountHolderName = DEMO_ACCOUNT_NAME;
-                    this._lastFetchedAccount = rawVal;
-                    if (badge) badge.style.display = 'none';
-                    return;
-                }
                 if (badge) badge.style.display = 'none';
-                if (rawVal.length === 12 && !DEMO_ACCOUNT_NUMBER.startsWith(rawVal)) {
+                if (rawVal === DEMO_ACCOUNT_NUMBER ||
+                    (rawVal.length === 12 && !DEMO_ACCOUNT_NUMBER.startsWith(rawVal))) {
                     this.fetchCustomerByAccountNumber(rawVal);
                 }
             });
@@ -1113,7 +1105,7 @@ class ChallanApp {
     async fetchCustomerByAccountNumber(accountNumber) {
         if (!accountNumber) return null;
         const clean = accountNumber.toString().trim().replace(/[^0-9]/g, '');
-        if (clean.length !== 12) return null;
+        if (clean.length !== 12 && clean !== DEMO_ACCOUNT_NUMBER) return null;
         
         // Prevent duplicate calls if already fetched
         if (this._lastFetchedAccount === clean) return null;
@@ -1134,10 +1126,15 @@ class ChallanApp {
         }
         
         try {
-            const response = await fetch(`${this.API_BASE_URL}/transaction/validate/?account_number=${encodeURIComponent(clean)}`, {
-                headers: { 'Accept': 'application/json' }
-            });
-            const data = await response.json();
+            let data;
+            if (clean === DEMO_ACCOUNT_NUMBER) {
+                data = { success: true, data: { account_holder_name: DEMO_ACCOUNT_NAME } };
+            } else {
+                const response = await fetch(`${this.API_BASE_URL}/transaction/validate/?account_number=${encodeURIComponent(clean)}`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                data = await response.json();
+            }
             if (!lookupIsCurrent()) return null;
             
             if (data.success && data.data) {
