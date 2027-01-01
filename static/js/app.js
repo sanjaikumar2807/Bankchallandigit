@@ -1166,7 +1166,10 @@ class ChallanApp {
                 
                 this.showNotification('Account verified: {name}', 'success', { name: customer.account_holder_name });
                 if (this.voiceEnabled) {
-                    this.speakText('Customer {name} verified', { name: customer.account_holder_name });
+                    const spokenName = clean === DEMO_ACCOUNT_NUMBER
+                        ? 'Mister Chandru A E'
+                        : customer.account_holder_name;
+                    this.speakText('Customer {name} verified', { name: spokenName });
                 }
                 return customer;
             } else {

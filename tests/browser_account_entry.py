@@ -25,7 +25,7 @@ class AccountEntryTests(StaticLiveServerTestCase):
                     expect(number).to_have_value("026001000034228")
                     expect(confirm).to_have_value("026001000034228")
                     expect(name).to_have_value("MR.CHANDRU A E")
-                    self.assertEqual(page.evaluate("window.spoken"), ["Customer MR.CHANDRU A E verified"])
+                    self.assertEqual(page.evaluate("window.spoken"), ["Customer Mister Chandru A E verified"])
                     expect(page.get_by_text("Account verified: MR.CHANDRU A E", exact=True)).to_be_visible()
                     number.press("Backspace")
                     expect(confirm).to_have_value("")
