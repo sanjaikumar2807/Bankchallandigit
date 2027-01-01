@@ -10,7 +10,7 @@ import uuid
 class Account(models.Model):
     """Account model for storing account information."""
     
-    account_number = models.CharField(max_length=12, unique=True, db_index=True)
+    account_number = models.CharField(max_length=15, unique=True, db_index=True)
     account_holder_name = models.CharField(max_length=100)
     account_type = models.CharField(max_length=20, choices=[
         ('savings', 'Savings'),

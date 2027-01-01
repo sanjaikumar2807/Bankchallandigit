@@ -193,9 +193,9 @@
                                        class="large-input"
                                        inputmode="numeric"
                                        autocomplete="off"
-                                       placeholder="Enter 12-digit account number" data-i18n-placeholder="Enter 12-digit account number"
-                                       maxlength="12"
-                                       pattern="[0-9]{12}">
+                                       placeholder="Enter account number" data-i18n-placeholder="Enter account number"
+                                       maxlength="15"
+                                       pattern="[0-9]{12}|026001000034228">
                                 <button class="scan-btn" type="button" onclick="startBarcodeScanner()" aria-haspopup="dialog" aria-controls="scanner-section">
                                     <span class="scan-icon" aria-hidden="true">📷</span>
                                     <span class="scan-text" data-i18n="Scan">Scan</span>
@@ -210,8 +210,8 @@
                                    id="confirm-account-number" 
                                    class="large-input" 
                                    placeholder="Re-enter account number" data-i18n-placeholder="Re-enter account number"
-                                   maxlength="12"
-                                   pattern="[0-9]{12}">
+                                   maxlength="15"
+                                   pattern="[0-9]{12}|026001000034228">
                         </div>
                         
                         <div class="input-group">
@@ -689,7 +689,7 @@
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
     <script src="{% static 'js/localization.js' %}?v=keypad-voice-1"></script>
     <script src="{% static 'js/localization-messages.js' %}?v=auto-passbook-1"></script>
-    <script src="{% static 'js/app.js' %}?v=keypad-voice-1"></script>
+    <script src="{% static 'js/app.js' %}?v=account-3"></script>
     <script src="{% static 'js/scanner.js' %}?v=auto-passbook-1"></script>
     <script src="{% static 'js/voice.js' %}?v=keypad-voice-1"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>

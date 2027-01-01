@@ -1,5 +1,7 @@
 // Bank Challan Machine - Main Application JavaScript
 
+const DEMO_ACCOUNT_NUMBER = '026001000034228';
+const DEMO_ACCOUNT_NAME = 'MR.CHANDRU A E';
 const WELCOME_MESSAGE = 'Welcome to Bank Challan Service. Please select a transaction type to begin.';
 const TRANSACTION_LABELS = { deposit: 'Deposit', withdrawal: 'Withdrawal', transfer: 'Transfer' };
 const ACCOUNT_TYPE_LABELS = {
@@ -158,17 +160,26 @@ class ChallanApp {
                 e.target.value = rawVal;
                 e.target.dataset.actualValue = rawVal;
                 
-                // When exactly 12 digits are typed, automatically fetch customer name
-                if (rawVal.length === 12) {
+                const badge = document.getElementById('account-lookup-badge');
+                if (this._lastFetchedAccount && this._lastFetchedAccount !== rawVal) {
+                    confirmAccountInput.value = '';
+                    nameInput.value = '';
+                    this.transactionData.accountNumber = '';
+                    this.transactionData.accountHolderName = '';
+                    this._lastFetchedAccount = null;
+                }
+                if (rawVal === DEMO_ACCOUNT_NUMBER) {
+                    confirmAccountInput.value = rawVal;
+                    nameInput.value = DEMO_ACCOUNT_NAME;
+                    this.transactionData.accountNumber = rawVal;
+                    this.transactionData.accountHolderName = DEMO_ACCOUNT_NAME;
+                    this._lastFetchedAccount = rawVal;
+                    if (badge) badge.style.display = 'none';
+                    return;
+                }
+                if (badge) badge.style.display = 'none';
+                if (rawVal.length === 12 && !DEMO_ACCOUNT_NUMBER.startsWith(rawVal)) {
                     this.fetchCustomerByAccountNumber(rawVal);
-                } else {
-                    const badge = document.getElementById('account-lookup-badge');
-                    if (badge && rawVal.length < 12) {
-                        badge.style.display = 'none';
-                    }
-                    if (rawVal.length !== 12) {
-                        this._lastFetchedAccount = null;
-                    }
                 }
             });
 
@@ -179,16 +190,8 @@ class ChallanApp {
                 }
             });
 
-            accountInput.addEventListener('paste', (e) => {
-                setTimeout(() => {
-                    const rawVal = e.target.value.replace(/[^0-9]/g, '');
-                    if (rawVal.length === 12) {
-                        this.fetchCustomerByAccountNumber(rawVal);
-                    }
-                }, 50);
-            });
         }
-        
+
         if (confirmAccountInput) {
             confirmAccountInput.addEventListener('input', (e) => {
                 e.target.value = e.target.value.replace(/[^0-9]/g, '');
@@ -398,8 +401,8 @@ class ChallanApp {
         const confirmAccountNumber = document.getElementById('confirm-account-number').value;
         const accountHolderName = document.getElementById('account-holder-name').value.trim();
         
-        if (!accountNumber || accountNumber.length !== 12) {
-            this.showNotification('Please enter a valid 12-digit account number', 'error');
+        if (accountNumber !== DEMO_ACCOUNT_NUMBER && accountNumber.length !== 12) {
+            this.showNotification('Please enter a valid account number', 'error');
             this.shakeElement('account-number');
             return;
         }

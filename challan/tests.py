@@ -329,6 +329,17 @@ class ViewTests(TestCase):
         self.assertEqual(lookup_data['data']['content'], receipt['content'])
         self.assertEqual(lookup_data['data']['transaction'], receipt['transaction'])
 
+    def test_long_demo_account_round_trip(self):
+        number = '026001000034228'
+        response = self.client.post('/api/transaction/create/', data=json.dumps({
+            'transaction_type': 'deposit', 'account_number': number,
+            'account_holder_name': 'MR.CHANDRU A E', 'amount': '10.00',
+        }), content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Transaction.objects.get().account.account_number, number)
+        lookup = self.client.get('/api/transaction/validate/', {'account_number': number})
+        self.assertEqual(lookup.json()['data']['account_holder_name'], 'MR.CHANDRU A E')
+
     def test_both_creation_endpoints_reject_bad_payloads_without_writing(self):
         valid = {
             'transaction_type': 'deposit',

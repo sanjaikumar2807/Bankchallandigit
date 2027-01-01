@@ -23,7 +23,7 @@
         "← Back": "← திரும்பு",
         "Enter Account Details": "கணக்கு விவரங்களை உள்ளிடவும்",
         "Account Number": "கணக்கு எண்",
-        "Enter 12-digit account number": "12 இலக்கக் கணக்கு எண்ணை உள்ளிடவும்",
+        "Enter account number": "கணக்கு எண்ணை உள்ளிடவும்",
         "Scan": "ஸ்கேன் செய்",
         "Confirm Account Number": "கணக்கு எண்ணை உறுதிப்படுத்தவும்",
         "Re-enter account number": "கணக்கு எண்ணை மீண்டும் உள்ளிடவும்",
