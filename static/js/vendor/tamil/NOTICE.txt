@@ -1,0 +1,1 @@
+eSpeak NG via @echogarden/espeak-ng-emscripten 0.3.5 (GPL-3.0). Source and build instructions: https://github.com/echogarden-project/espeak-ng-emscripten and https://github.com/espeak-ng/espeak-ng . Modified for Tamil fallback: omitted dictionaries except ta and en and updated packed file offsets and sizes.

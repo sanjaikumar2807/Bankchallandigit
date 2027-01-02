@@ -1327,7 +1327,7 @@ class ChallanApp {
         if (setting === 'voice') {
             this.voiceEnabled = enabled && this.voiceAvailable;
             this.updateVoiceControls();
-            if (!this.voiceEnabled) window.speechSynthesis?.cancel();
+            if (!this.voiceEnabled) window.voiceSystem?.stopSpeaking();
         }
     }
 
@@ -1426,6 +1426,9 @@ function closePreferences(id) {
 
 function changeLanguage(language) {
     window.challanApp.changeLanguage(language);
+    if (language === 'ta' && window.challanApp.currentScreen === 'welcome-screen') {
+        window.challanApp.speakWelcome();
+    }
 }
 
 function updateAccessibility(setting, enabled) {

@@ -84,7 +84,7 @@ class VoiceSystem {
 
             // Find preferred voice for current language
             const preferredVoice = this.findPreferredVoice(voices);
-            if (preferredVoice) {
+            if (preferredVoice || this.currentLanguage === 'ta-IN') {
                 this.voiceSettings.voice = preferredVoice;
             }
         };
@@ -108,6 +108,9 @@ class VoiceSystem {
             return femaleVoice || langVoices[0];
         }
 
+        if (this.currentLanguage === 'ta-IN') {
+            return voices.find(v => /^ta([-_]|$)/i.test(v.lang)) || null;
+        }
         // Fallback to default English voice
         const englishVoice = voices.find(voice =>
             voice.lang.startsWith('en')
@@ -124,8 +127,16 @@ class VoiceSystem {
         }
         
         // Cancel any ongoing speech
-        this.synthesis.cancel();
-        
+        this.stopSpeaking();
+        const tamil = (options.language || this.currentLanguage) === 'ta-IN';
+        const voices = tamil ? this.synthesis.getVoices() : [];
+        const tamilVoice = voices.find(v => v.lang === 'ta-IN') ||
+            voices.find(v => /^ta([-_]|$)/i.test(v.lang));
+        if (tamil && !tamilVoice && voices.length && window.tamilSpeech) {
+            window.tamilSpeech.speak(this, text);
+            return true;
+        }
+
         const utterance = new SpeechSynthesisUtterance(text);
         
         // Apply settings
@@ -136,22 +147,39 @@ class VoiceSystem {
         utterance.lang = settings.language || this.currentLanguage;
         
         // Set voice if specified
-        if (settings.voice) {
+        if (tamilVoice) {
+            utterance.voice = tamilVoice;
+        } else if (!tamil && settings.voice) {
             utterance.voice = settings.voice;
         }
         
         // Set up event handlers
+        // Some browsers populate the voice list only after the first request.
+        if (tamil && !voices.length && navigator.userActivation?.hasBeenActive) {
+            this.tamilTimer = setTimeout(() => {
+                utterance.onerror = null;
+                this.synthesis.cancel();
+                window.tamilSpeech.speak(this, text);
+            }, 1500);
+        }
         utterance.onstart = () => {
+            clearTimeout(this.tamilTimer);
             this.isSpeaking = true;
             this.onSpeechStart(text);
         };
         
         utterance.onend = () => {
+            clearTimeout(this.tamilTimer);
             this.isSpeaking = false;
             this.onSpeechEnd(text);
         };
         
         utterance.onerror = (event) => {
+            clearTimeout(this.tamilTimer);
+            if (tamil && ['language-unavailable', 'voice-unavailable', 'synthesis-failed'].includes(event.error)) {
+                window.tamilSpeech.speak(this, text);
+                return;
+            }
             this.isSpeaking = false;
             if (event.error === 'not-allowed') {
                 this.updateSpeakingIndicator(false);
@@ -166,6 +194,9 @@ class VoiceSystem {
     }
     
     stopSpeaking() {
+        clearTimeout(this.tamilTimer);
+        window.tamilSpeech?.stop();
+        if (this.isSpeaking) this.updateSpeakingIndicator(false);
         if (this.synthesis) {
             this.synthesis.cancel();
             this.isSpeaking = false;
@@ -398,6 +429,7 @@ class VoiceSystem {
     // Utility Methods
     setLanguage(language) {
         if (this.supportedLanguages[language]) {
+            if (this.currentLanguage !== language) this.stopSpeaking();
             this.currentLanguage = language;
             
             // Update recognition language
