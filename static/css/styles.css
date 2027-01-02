@@ -757,33 +757,6 @@ body.accessibility-reduced-motion *::after {
     margin-bottom: var(--spacing-xl);
 }
 
-.input-methods.deposit-methods {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    align-items: stretch;
-}
-.deposit-methods .method-btn {
-    min-width: 0;
-    padding: 14px 6px;
-    justify-content: center;
-    overflow-wrap: anywhere;
-}
-@media (max-width: 620px) {
-    .input-methods.deposit-methods {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-        margin-bottom: 16px;
-    }
-    .deposit-methods .method-btn {
-        flex-direction: row;
-        gap: 6px;
-        padding: 12px 4px;
-    }
-    .deposit-methods .method-icon { margin: 0; font-size: 1.25rem; }
-    .deposit-methods .method-text { font-size: 1rem; }
-}
-
 .method-btn {
     display: flex;
     flex-direction: column;

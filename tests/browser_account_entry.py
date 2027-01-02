@@ -9,7 +9,7 @@ class AccountEntryTests(StaticLiveServerTestCase):
             for url in [self.live_server_url, Path("index.html").resolve().as_uri()]:
                 with self.subTest(url=url):
                     page = browser.new_page()
-                    page.set_default_timeout(20000)
+                    page.set_default_timeout(3500)
                     page.goto(url, wait_until="domcontentloaded")
                     page.get_by_role("button", name=re.compile("Deposit")).first.click()
                     number = page.locator("#account-number")

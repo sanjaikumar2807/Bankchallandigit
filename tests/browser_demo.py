@@ -98,7 +98,6 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
                 page.locator('#account-number').fill('900000000001')
                 expect(page.locator('#account-holder-name')).to_have_value('Demo Savings')
                 page.get_by_role('button', name='Continue to Amount').click()
-                page.locator('#cash-details-method-btn').click()
                 page.locator('#denom-500').fill('1')
                 page.get_by_role('button', name='Continue to Confirmation').click()
                 expect(page.locator('#confirm-amount')).to_have_text('₹500')
@@ -365,7 +364,6 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
             amount_screen = page.locator('#amount-screen')
             expect(amount_screen.locator('.screen-title')).to_contain_text(tamil)
             expect(amount_screen.locator('#cash-details-method-btn')).to_contain_text(tamil)
-            amount_screen.locator('#cash-details-method-btn').click()
             for denom in (100, 50, 20, 5):
                 amount_screen.locator(f'#denom-{denom}').fill('1')
             amount_screen.locator('#coins-paise-input').fill('50')
