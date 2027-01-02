@@ -89,7 +89,7 @@ window.challanI18n.addTamil({
     'Transfer': 'பணப் பரிமாற்றம்',
     'Cash Details': 'பண விவரங்கள்',
     'CASH DETAILS': 'பண விவரங்கள்',
-    'Notes': 'ரூபாய் நோட்டுகள்',
+    'Notes': 'குறிப்பு',
     'No.': 'எண்',
     'Rs.': '₹ ரூ.',
     'P.': 'பைசா',

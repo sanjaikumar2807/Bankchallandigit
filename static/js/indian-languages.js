@@ -518,16 +518,3 @@ window.challanI18n.addMessages('te', {
     "No saved challans yet. Generate a demo challan to see it here.": "ఇంకా చలానాలు లేవు. నమూనా చలానా సృష్టించండి.",
     "Could not refresh. Last loaded records are still shown.": "నవీకరణ కాలేదు. మునుపటి రికార్డులు చూపిస్తున్నాం."
 });
-
-window.challanI18n.addTamil({
-    'Note value':'நோட்டு மதிப்பு', 'Count':'எண்ணிக்கை', 'Amount':'தொகை',
-    'Rupees':'ரூபாய்', 'Paise':'பைசா', 'Deposit summary':'வைப்புத் தொகை விவரம்', 'Note count':'நோட்டுகளின் எண்ணிக்கை'
-});
-window.challanI18n.addMessages('hi', {
-    'Note value':'नोट का मूल्य', 'Count':'गिनती', 'Rupees':'रुपये', 'Paise':'पैसे',
-    'Deposit summary':'जमा का सारांश', 'Note count':'नोटों की संख्या'
-});
-window.challanI18n.addMessages('te', {
-    'Note value':'నోటు విలువ', 'Count':'సంఖ్య', 'Rupees':'రూపాయలు', 'Paise':'పైసలు',
-    'Deposit summary':'జమ వివరాలు', 'Note count':'నోట్ల సంఖ్య'
-});

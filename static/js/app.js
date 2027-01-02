@@ -374,13 +374,7 @@ class ChallanApp {
 
     setupCashDetailsInput() {
         const denominations = [500, 200, 100, 50, 20, 10, 5, 1];
-        const recalc = event => {
-            const input = event.target;
-            if (input.value !== '') {
-                input.value = String(Math.min(Number(input.max), Math.max(0, Math.trunc(input.valueAsNumber))));
-            }
-            this.recalculateCashDetails();
-        };
+        const recalc = () => this.recalculateCashDetails();
 
         denominations.forEach((denom) => {
             const input = document.getElementById(`denom-${denom}`);
@@ -435,10 +429,6 @@ class ChallanApp {
         const totalRs = Math.floor(totalPaise / 100);
         const remPaise = totalPaise % 100;
 
-        const notesValue = document.getElementById('cash-notes-value');
-        const coinsValue = document.getElementById('cash-coins-value');
-        if (notesValue) notesValue.textContent = notesRs.toLocaleString('en-IN');
-        if (coinsValue) coinsValue.textContent = (coinsRs + coinsPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
         const totalCountCell = document.getElementById('cash-total-count');
         const totalRsCell = document.getElementById('cash-total-rs');
         const totalPaiseCell = document.getElementById('cash-total-paise');
@@ -535,7 +525,7 @@ class ChallanApp {
 
         const current = parseInt(input.value, 10);
         const base = Number.isFinite(current) && current >= 0 ? current : 0;
-        const next = Math.min(Number(input.max), Math.max(0, base + delta));
+        const next = Math.max(0, base + delta);
 
         if (delta > 0) {
             const unitValue = inputId.startsWith('denom-')
@@ -578,10 +568,6 @@ class ChallanApp {
         const totalCountCell = document.getElementById('cash-total-count');
         const totalRsCell = document.getElementById('cash-total-rs');
         const totalPaiseCell = document.getElementById('cash-total-paise');
-        const notesValue = document.getElementById('cash-notes-value');
-        const coinsValue = document.getElementById('cash-coins-value');
-        if (notesValue) notesValue.textContent = '0';
-        if (coinsValue) coinsValue.textContent = '0.00';
         if (totalCountCell) totalCountCell.textContent = '0';
         if (totalRsCell) totalRsCell.textContent = '0';
         if (totalPaiseCell) totalPaiseCell.textContent = '00';
@@ -759,10 +745,6 @@ class ChallanApp {
     // Transaction Flow
     updateAvailableInputMethods(type = this.transactionData.type) {
         const isDeposit = type === 'deposit';
-        const screen = document.getElementById('amount-screen');
-        screen?.classList?.toggle('deposit-mode', isDeposit);
-        const title = screen?.querySelector?.('.screen-title');
-        if (title) setChallanText(title, isDeposit ? 'Cash Details' : 'Enter Amount');
         const keypadBtn = document.getElementById('keypad-method-btn');
         const voiceBtn = document.getElementById('voice-method-btn');
         const textBtn = document.getElementById('text-method-btn');
@@ -816,7 +798,6 @@ class ChallanApp {
         this.transactionData.accountHolderName = accountHolderName;
         
         // Proceed to amount screen
-        document.querySelector('.notification-success')?.remove();
         this.showScreen('amount-screen');
         if (this.transactionData.type === 'deposit') {
             this.speakText('Please enter the cash details.');
@@ -902,8 +883,7 @@ class ChallanApp {
     updateAmountDisplay(amount, syncTextInput = true) {
         const displayElement = document.getElementById('amount-display');
         if (displayElement) {
-            displayElement.textContent = (Number(amount) || 0).toLocaleString('en-IN',
-                this.transactionData.type === 'deposit' ? { minimumFractionDigits: 2 } : {});
+            displayElement.textContent = (Number(amount) || 0).toLocaleString('en-IN');
         }
         
         // Update text input if visible
@@ -1520,8 +1500,6 @@ class ChallanApp {
     updateVoiceControls() {
         const welcomeButton = document.getElementById('welcome-voice-button');
         if (welcomeButton) welcomeButton.hidden = !this.voiceEnabled;
-        const hearCash = document.querySelector?.('.hear-cash');
-        if (hearCash) hearCash.hidden = !this.voiceEnabled;
         const voiceToggle = document.getElementById('voice-toggle');
         if (voiceToggle) {
             voiceToggle.checked = this.voiceEnabled;
