@@ -142,6 +142,7 @@ class VoiceSystem {
         
         // Apply settings
         const settings = { ...this.voiceSettings, ...options };
+        this.activeUtterance = utterance;
         utterance.rate = settings.rate;
         utterance.pitch = settings.pitch;
         utterance.volume = settings.volume;
@@ -158,24 +159,31 @@ class VoiceSystem {
         // Some browsers populate the voice list only after the first request.
         if (tamil && !voices.length && navigator.userActivation?.hasBeenActive) {
             this.tamilTimer = setTimeout(() => {
+                if (this.activeUtterance !== utterance) return;
+                this.activeUtterance = null;
                 utterance.onerror = null;
                 this.synthesis.cancel();
                 window.tamilSpeech.speak(this, text);
             }, 1500);
         }
         utterance.onstart = () => {
+            if (this.activeUtterance !== utterance) return;
             clearTimeout(this.tamilTimer);
             this.isSpeaking = true;
             this.onSpeechStart(text);
         };
         
         utterance.onend = () => {
+            if (this.activeUtterance !== utterance) return;
+            this.activeUtterance = null;
             clearTimeout(this.tamilTimer);
             this.isSpeaking = false;
             this.onSpeechEnd(text);
         };
         
         utterance.onerror = (event) => {
+            if (this.activeUtterance !== utterance) return;
+            this.activeUtterance = null;
             clearTimeout(this.tamilTimer);
             if (tamil && ['language-unavailable', 'voice-unavailable', 'synthesis-failed'].includes(event.error)) {
                 window.tamilSpeech.speak(this, text);
@@ -195,6 +203,7 @@ class VoiceSystem {
     }
     
     stopSpeaking() {
+        this.activeUtterance = null;
         clearTimeout(this.tamilTimer);
         window.tamilSpeech?.stop();
         if (this.isSpeaking) this.updateSpeakingIndicator(false);

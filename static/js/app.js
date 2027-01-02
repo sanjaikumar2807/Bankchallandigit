@@ -701,6 +701,10 @@ class ChallanApp {
     
     // Screen Management
     showScreen(screenId) {
+        if (this.currentScreen === 'amount-screen' && screenId !== this.currentScreen) {
+            this.cancelAmountSpeechTimers();
+            window.voiceSystem?.stopSpeaking();
+        }
         if (screenId !== 'account-screen' || this.currentScreen === 'welcome-screen') window.stopScanner?.();
 
         // Hide all screens
@@ -804,6 +808,7 @@ class ChallanApp {
     
     // Amount Input Methods
     setInputMethod(method) {
+        this.cancelAmountSpeechTimers();
         if (this.isListening) {
             this.stopVoiceInput();
         }
@@ -1116,6 +1121,8 @@ class ChallanApp {
         const accountInput = document.getElementById('account-number');
         const transactionData = this.transactionData;
         const lookupIsCurrent = () => this.transactionData === transactionData
+            && this.currentScreen === 'account-screen'
+            && this._lastFetchedAccount !== clean
             && accountInput?.value.replace(/[^0-9]/g, '') === clean;
         
         if (badge) {
@@ -2055,6 +2062,10 @@ class ChallanApp {
             return Number.isFinite(num) ? Number(num.toFixed(2)) : null;
         }
 
+        // Never round malformed typed numbers into a different spoken amount.
+        if (strict && (/^[+-]/.test(cleaned) || /^[\d.]+$/.test(cleaned) ||
+            /\.\d{3}|\d\.\./.test(cleaned))) return null;
+
         const smallWords = {
             zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5,
             six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -2340,7 +2351,10 @@ class ChallanApp {
         if (setting === 'voice') {
             this.voiceEnabled = enabled && this.voiceAvailable;
             this.updateVoiceControls();
-            if (!this.voiceEnabled) window.voiceSystem?.stopSpeaking();
+            if (!this.voiceEnabled) {
+                this.cancelAmountSpeechTimers();
+                window.voiceSystem?.stopSpeaking();
+            }
         }
     }
 

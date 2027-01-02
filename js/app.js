@@ -621,6 +621,8 @@ class ChallanApp {
         const accountInput = document.getElementById('account-number');
         const transactionData = this.transactionData;
         const lookupIsCurrent = () => this.transactionData === transactionData
+            && this.currentScreen === 'account-screen'
+            && this._lastFetchedAccount !== clean
             && accountInput?.value.replace(/[^0-9]/g, '') === clean;
         
         if (badge) {

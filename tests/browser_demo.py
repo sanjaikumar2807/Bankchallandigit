@@ -98,8 +98,7 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
                 page.locator('#account-number').fill('900000000001')
                 expect(page.locator('#account-holder-name')).to_have_value('Demo Savings')
                 page.get_by_role('button', name='Continue to Amount').click()
-                page.locator('[data-input-method="text"]').click()
-                page.locator('#amount-text-input').fill('500')
+                page.locator('#denom-500').fill('1')
                 page.get_by_role('button', name='Continue to Confirmation').click()
                 expect(page.locator('#confirm-amount')).to_have_text('₹500')
                 self.capture(page, '02-confirmation')
@@ -230,6 +229,7 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
 
                 scan.click()
                 expect(scanner_status).to_contain_text('press Capture')
+                scanner.get_by_role('button', name='Close', exact=True).click()
                 account_screen.get_by_role('button', name=re.compile('Back')).click()
                 expect(scanner).to_be_hidden()
                 page.wait_for_function("window.scannerTest.tracks[1]?.readyState === 'ended'")
@@ -349,11 +349,11 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
             account_screen.get_by_role('button', name=tamil).filter(has=page.locator('.scan-icon')).click()
             scanner = account_screen.locator('#scanner-section')
             expect(scanner).to_be_visible()
-            expect(scanner.get_by_role('button', name=tamil)).to_have_count(2)
+            expect(scanner.get_by_role('button', name=tamil)).to_have_count(3)
             expect(scanner.locator('#scanner-video')).to_have_attribute('aria-label', tamil)
             expect(scanner.locator('#scanner-status')).to_contain_text(tamil)
             expect(scanner.locator('#scanner-status')).not_to_contain_text('Camera access was denied')
-            scanner.locator('button[onclick="stopScanner()"]').click()
+            scanner.locator('.scanner-controls button[onclick="stopScanner()"]').click()
 
             account_screen.locator('#manual-barcode-input').fill('900000000001')
             account_screen.locator('button[onclick="manualBarcodeLookup()"]').click()
@@ -363,10 +363,10 @@ class SubmissionDemoTests(StaticLiveServerTestCase):
 
             amount_screen = page.locator('#amount-screen')
             expect(amount_screen.locator('.screen-title')).to_contain_text(tamil)
-            expect(amount_screen.locator('[data-input-method="text"]')).to_contain_text(tamil)
-            amount_screen.locator('[data-input-method="text"]').click()
-            expect(amount_screen.locator('#amount-text-input')).to_have_attribute('placeholder', tamil)
-            amount_screen.locator('#amount-text-input').fill('175.50')
+            expect(amount_screen.locator('#cash-details-method-btn')).to_contain_text(tamil)
+            for denom in (100, 50, 20, 5):
+                amount_screen.locator(f'#denom-{denom}').fill('1')
+            amount_screen.locator('#coins-paise-input').fill('50')
             amount_screen.locator('button[onclick="proceedToConfirmation()"]').click()
 
             confirmation = page.locator('#confirmation-screen')
