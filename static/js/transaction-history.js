@@ -37,7 +37,7 @@
     }
 
     const defaultStatus = translate('Refreshes automatically every 3 seconds.');
-    const dateFormatter = i18n?.language === 'ta' ? new Intl.DateTimeFormat('ta-IN', {
+    const dateFormatter = i18n && i18n.language !== 'en' ? new Intl.DateTimeFormat(i18n.language + '-IN', {
         timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
         hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
     }) : null;

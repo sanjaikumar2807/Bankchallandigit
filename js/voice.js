@@ -84,7 +84,7 @@ class VoiceSystem {
 
             // Find preferred voice for current language
             const preferredVoice = this.findPreferredVoice(voices);
-            if (preferredVoice || this.currentLanguage === 'ta-IN') {
+            if (preferredVoice || ['ta-IN', 'hi-IN', 'te-IN'].includes(this.currentLanguage)) {
                 this.voiceSettings.voice = preferredVoice;
             }
         };
@@ -109,8 +109,8 @@ class VoiceSystem {
             return femaleVoice || langVoices[0];
         }
 
-        if (this.currentLanguage === 'ta-IN') {
-            return voices.find(v => /^ta([-_]|$)/i.test(v.lang)) || null;
+        if (['ta-IN', 'hi-IN', 'te-IN'].includes(this.currentLanguage)) {
+            return voices.find(v => v.lang.slice(0, 2) === this.currentLanguage.slice(0, 2)) || null;
         }
         // Fallback to default English voice
         const englishVoice = voices.find(voice =>
@@ -129,12 +129,14 @@ class VoiceSystem {
         
         // Cancel any ongoing speech
         this.stopSpeaking();
-        const tamil = (options.language || this.currentLanguage) === 'ta-IN';
-        const voices = tamil ? this.synthesis.getVoices() : [];
-        const tamilVoice = voices.find(v => v.lang === 'ta-IN') ||
-            voices.find(v => /^ta([-_]|$)/i.test(v.lang));
-        if (tamil && !tamilVoice && voices.length && window.tamilSpeech) {
-            window.tamilSpeech.speak(this, text);
+        const locale = options.language || this.currentLanguage;
+        const code = locale.split('-')[0];
+        const regional = ['ta', 'hi', 'te'].includes(code);
+        const voices = regional ? this.synthesis.getVoices() : [];
+        const regionalVoice = voices.find(v => v.lang === locale) ||
+            voices.find(v => v.lang.split(/[-_]/)[0] === code);
+        if (regional && !regionalVoice && (voices.length || code !== 'ta') && window.localSpeech) {
+            window.localSpeech.speak(this, text, code);
             return true;
         }
 
@@ -149,26 +151,26 @@ class VoiceSystem {
         utterance.lang = settings.language || this.currentLanguage;
         
         // Set voice if specified
-        if (tamilVoice) {
-            utterance.voice = tamilVoice;
-        } else if (!tamil && settings.voice) {
+        if (regionalVoice) {
+            utterance.voice = regionalVoice;
+        } else if (!regional && settings.voice) {
             utterance.voice = settings.voice;
         }
         
         // Set up event handlers
         // Some browsers populate the voice list only after the first request.
-        if (tamil && !voices.length && navigator.userActivation?.hasBeenActive) {
-            this.tamilTimer = setTimeout(() => {
+        if (regional && !voices.length && navigator.userActivation?.hasBeenActive) {
+            this.regionalTimer = setTimeout(() => {
                 if (this.activeUtterance !== utterance) return;
                 this.activeUtterance = null;
                 utterance.onerror = null;
                 this.synthesis.cancel();
-                window.tamilSpeech.speak(this, text);
+                window.localSpeech.speak(this, text, code);
             }, 1500);
         }
         utterance.onstart = () => {
             if (this.activeUtterance !== utterance) return;
-            clearTimeout(this.tamilTimer);
+            clearTimeout(this.regionalTimer);
             this.isSpeaking = true;
             this.onSpeechStart(text);
         };
@@ -176,7 +178,7 @@ class VoiceSystem {
         utterance.onend = () => {
             if (this.activeUtterance !== utterance) return;
             this.activeUtterance = null;
-            clearTimeout(this.tamilTimer);
+            clearTimeout(this.regionalTimer);
             this.isSpeaking = false;
             this.onSpeechEnd(text);
         };
@@ -184,9 +186,9 @@ class VoiceSystem {
         utterance.onerror = (event) => {
             if (this.activeUtterance !== utterance) return;
             this.activeUtterance = null;
-            clearTimeout(this.tamilTimer);
-            if (tamil && ['language-unavailable', 'voice-unavailable', 'synthesis-failed'].includes(event.error)) {
-                window.tamilSpeech.speak(this, text);
+            clearTimeout(this.regionalTimer);
+            if (regional && ['language-unavailable', 'voice-unavailable', 'synthesis-failed'].includes(event.error)) {
+                window.localSpeech.speak(this, text, code);
                 return;
             }
             this.isSpeaking = false;
@@ -204,8 +206,8 @@ class VoiceSystem {
     
     stopSpeaking() {
         this.activeUtterance = null;
-        clearTimeout(this.tamilTimer);
-        window.tamilSpeech?.stop();
+        clearTimeout(this.regionalTimer);
+        window.localSpeech?.stop();
         if (this.isSpeaking) this.updateSpeakingIndicator(false);
         if (this.synthesis) {
             this.synthesis.cancel();

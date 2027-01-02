@@ -112,11 +112,14 @@
         }
     }
 
-    let activeLanguage = savedLanguage() === 'ta' ? 'ta' : 'en';
+    const catalogs = { en: {}, ta: tamil, hi: {}, te: {} };
+    const supported = code => Object.hasOwn(catalogs, code);
+    const initial = savedLanguage();
+    let activeLanguage = supported(initial) ? initial : 'en';
 
     function t(source, params = {}) {
-        const message = activeLanguage === 'ta' && Object.hasOwn(tamil, source)
-            ? tamil[source]
+        const message = Object.hasOwn(catalogs[activeLanguage], source)
+            ? catalogs[activeLanguage][source]
             : source;
         return message.replace(/\{([\w]+)\}/g, (placeholder, name) => (
             Object.hasOwn(params ?? {}, name) ? String(params[name]) : placeholder
@@ -149,7 +152,7 @@
     }
 
     function setLanguage(language) {
-        activeLanguage = language === 'ta' ? 'ta' : 'en';
+        activeLanguage = supported(language) ? language : 'en';
         document.documentElement.lang = activeLanguage;
         try {
             localStorage.setItem('language', activeLanguage);
@@ -163,6 +166,8 @@
         t,
         apply,
         setLanguage,
+        supported,
+        addMessages(language, messages) { Object.assign(catalogs[language], messages); },
         addTamil(messages) { Object.assign(tamil, messages); },
         get language() { return activeLanguage; }
     };

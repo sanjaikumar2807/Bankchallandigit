@@ -1,5 +1,5 @@
- // Tamil audio stays on the device, including names and amounts.
-window.tamilSpeech = (() => {
+// Speech audio stays on the device, including names and amounts.
+window.localSpeech = (() => {
     let engine, context, source, version = 0;
     function stop() {
         version++;
@@ -10,22 +10,22 @@ window.tamilSpeech = (() => {
         }
     }
 
-    async function speak(owner, text) {
+    async function speak(owner, text, code) {
         stop();
         const request = version;
         try {
             context ??= new (window.AudioContext || window.webkitAudioContext)();
             if (context.state !== 'running') await context.resume();
             if (version !== request) return;
-            engine ??= import('./vendor/tamil/espeak-ng.js').then(async module => {
+            engine ??= import('./vendor/tamil/espeak-ng.js?v=4').then(async module => {
                 const lib = await module.default();
                 const voice = new lib.eSpeakNGWorker();
-                if (voice.set_voice('ta') !== 0) throw new Error('Tamil unavailable');
                 voice.set_rate(150);
                 return voice;
             });
             const voice = await engine;
             if (version !== request) return;
+            if (voice.set_voice(code) !== 0) throw new Error('Voice unavailable: ' + code);
             const chunks = [];
             voice.synthesize(text, samples => {
                 if (samples.length) chunks.push(Float32Array.from(samples, x => x / 32768));

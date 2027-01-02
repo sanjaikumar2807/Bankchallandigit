@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 class VoiceFlowTests(StaticLiveServerTestCase):
     def test_voice_flow(self):
         with sync_playwright() as pw, pw.chromium.launch(channel='chrome') as browser:
-            for mobile, lang in [(False, 'en'), (True, 'en'), (True, 'ta')]:
+            for mobile, lang in [(False, 'en'), (True, 'en'), (True, 'ta'), (True, 'hi'), (True, 'te')]:
                 with self.subTest(mobile=mobile, lang=lang):
                     page = browser.new_page(is_mobile=mobile, has_touch=mobile,
                                             viewport={'width': 390 if mobile else 1366, 'height': 850})
@@ -18,7 +18,7 @@ class VoiceFlowTests(StaticLiveServerTestCase):
                         const voices = [
                             {name:'Microsoft Ravi',lang:'en-IN'},
                             {name:'Microsoft Heera',lang:'en-IN'},
-                            {name:'Tamil',lang:'ta-IN'}
+                            {name:'Tamil',lang:'ta-IN'}, {name:'Hindi',lang:'hi-IN'}, {name:'Telugu',lang:'te-IN'}
                         ];
                         if (navigator.maxTouchPoints) voices.splice(0,2,{name:'Mobile female',lang:'en-IN'});
                         Object.defineProperty(window,'speechSynthesis',{value:{
@@ -40,13 +40,15 @@ class VoiceFlowTests(StaticLiveServerTestCase):
                     page.wait_for_function('queue.length>=7')
                     prompts = page.evaluate('queue.map(u=>[u.lang,u.voice.name,u.text])')
                     self.assertEqual(len(prompts), 7, prompts)
-                    name = 'Tamil' if lang=='ta' else 'Mobile female' if mobile else 'Microsoft Heera'
+                    name = {'ta':'Tamil','hi':'Hindi','te':'Telugu'}.get(lang, 'Mobile female' if mobile else 'Microsoft Heera')
                     self.assertTrue(all(u[:2]==[lang+'-IN',name] for u in prompts), prompts)
                     self.assertIn('Chandru', prompts[2][2])
-                    self.assertIn('700' if lang=='ta' else 'seven hundred', prompts[4][2])
-                    if lang=='ta':
+                    self.assertIn('700' if lang!='en' else 'seven hundred', prompts[4][2])
+                    if lang!='en':
+                        script = {'ta':r'[\u0b80-\u0bff]', 'te':r'[\u0c00-\u0c7f]', 'hi':r'[\u0900-\u097f]'}[lang]
+                        self.assertRegex(page.locator('#challan-document h2').first.inner_text(), script)
                         for u in prompts:
-                            self.assertRegex(u[2], r'[\u0b80-\u0bff]')
+                            self.assertRegex(u[2], script)
                     else:
                         self.assertIn('generated successfully', prompts[-1][2])
                     page.evaluate('queue[0].onend()')
@@ -59,7 +61,7 @@ class VoiceFlowTests(StaticLiveServerTestCase):
                     page.wait_for_timeout(850)
                     self.assertEqual(page.evaluate('queue.length'),0)
                     page.locator('#keypad-hear-btn').click()
-                    self.assertIn('500' if lang=='ta' else 'five hundred',page.evaluate('queue.at(-1).text'))
+                    self.assertIn('500' if lang!='en' else 'five hundred',page.evaluate('queue.at(-1).text'))
                     if lang == 'en':
                         page.evaluate("challanApp.processVoiceInput(['seven hundred fifty'])")
                         self.assertEqual(page.evaluate('challanApp.transactionData.amount'), 750)

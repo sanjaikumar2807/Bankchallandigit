@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="css/styles.css?v=i18n-1">
+    <link rel="stylesheet" href="css/styles.css?v=langs4">
     <link rel="stylesheet" href="css/components.css">
     <link rel="stylesheet" href="css/animations.css">
 </head>
@@ -370,7 +370,7 @@
                         <h4 data-i18n="How to Use">How to Use</h4>
                         <ol>
                             <li data-i18n="Select Deposit or Withdrawal.">Select Deposit or Withdrawal.</li>
-                            <li data-i18n="Enter a sample account number or select Scan to look up a barcode.">Enter a sample account number or select Scan to look up a barcode.</li>
+                            <li data-i18n="Enter an account number or select Scan to look up a barcode.">Enter an account number or select Scan to look up a barcode.</li>
                             <li data-i18n="Enter an amount using the keypad, text field, or voice when supported.">Enter an amount using the keypad, text field, or voice when supported.</li>
                             <li data-i18n="Confirm details and generate challan">Confirm details and generate challan</li>
                             <li data-i18n="Print the challan for your records">Print the challan for your records</li>
@@ -394,8 +394,10 @@
             <div class="modal-body preference-options">
                 <label for="language-select" data-i18n="Language">Language</label>
                 <select id="language-select" class="preference-select" onchange="changeLanguage(this.value)">
-                    <option value="en" data-i18n="English">English</option>
-                    <option value="ta" data-i18n="Tamil">Tamil</option>
+                    <option value="en" lang="en">English</option>
+                    <option value="ta" lang="ta">தமிழ்</option>
+                    <option value="hi" lang="hi">हिन्दी</option>
+                    <option value="te" lang="te">తెలుగు</option>
                 </select>
             </div>
         </div>
@@ -419,12 +421,13 @@
 
     <!-- Scripts -->
     <script src="static/js/vendor/zxing-browser-0.2.1.min.js"></script>
-    <script src="static/js/localization.js?v=lookup-15"></script>
+    <script src="static/js/localization.js?v=langs4"></script>
+    <script src="static/js/indian-languages.js?v=1"></script>
     <script src="static/js/localization-messages.js?v=scan-15"></script>
-    <script src="js/app.js?v=voice-qa-1"></script>
+    <script src="js/app.js?v=langs4"></script>
     <script src="js/scanner.js?v=scan-15"></script>
-    <script src="static/js/tamil-speech.js?v=1"></script>
-    <script src="js/voice.js?v=voice-qa-1"></script>
+    <script src="static/js/tamil-speech.js?v=4"></script>
+    <script src="js/voice.js?v=langs4"></script>
     <script src="js/printer.js?v=i18n-1"></script>
     <script src="js/utils.js"></script>
 </body>

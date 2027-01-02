@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="Bank Challan Filling Machine">Bank Challan Filling Machine</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=passbook-3">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=langs4">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/animations.css' %}">
     <link rel="stylesheet" href="{% static 'css/scanner-popup.css' %}?v=1">
@@ -662,8 +662,10 @@
             <div class="modal-body preference-options">
                 <label for="language-select" data-i18n="Language">Language</label>
                 <select id="language-select" class="preference-select" onchange="changeLanguage(this.value)">
-                    <option value="en" data-i18n="English">English</option>
-                    <option value="ta" data-i18n="Tamil">Tamil</option>
+                    <option value="en" lang="en">English</option>
+                    <option value="ta" lang="ta">தமிழ்</option>
+                    <option value="hi" lang="hi">हिन्दी</option>
+                    <option value="te" lang="te">తెలుగు</option>
                 </select>
             </div>
         </div>
@@ -687,12 +689,13 @@
 
     <!-- Scripts -->
     <script src="{% static 'js/vendor/zxing-browser-0.2.1.min.js' %}"></script>
-    <script src="{% static 'js/localization.js' %}?v=lookup-15"></script>
+    <script src="{% static 'js/localization.js' %}?v=langs4"></script>
+    <script src="{% static 'js/indian-languages.js' %}?v=1"></script>
     <script src="{% static 'js/localization-messages.js' %}?v=scan-15"></script>
-    <script src="{% static 'js/app.js' %}?v=voice-qa-1"></script>
+    <script src="{% static 'js/app.js' %}?v=langs4"></script>
     <script src="{% static 'js/scanner.js' %}?v=scan-15"></script>
-    <script src="{% static 'js/tamil-speech.js' %}?v=1"></script>
-    <script src="{% static 'js/voice.js' %}?v=voice-qa-1"></script>
+    <script src="{% static 'js/tamil-speech.js' %}?v=4"></script>
+    <script src="{% static 'js/voice.js' %}?v=langs4"></script>
     <script src="{% static 'js/printer.js' %}?v=i18n-1"></script>
     <script src="{% static 'js/utils.js' %}"></script>
 </body>

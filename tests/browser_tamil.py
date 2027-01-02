@@ -8,7 +8,7 @@ class TamilVoiceTest(StaticLiveServerTestCase):
             page = browser.new_page()
             page.on('pageerror',lambda e: print(ascii(str(e))))
             page.on('console', lambda m: print(ascii(m.text[:200])) if m.type=='error' else None)
-            page.add_init_script("""localStorage.setItem('language','ta');
+            page.add_init_script("""if (!localStorage.getItem('language')) localStorage.setItem('language','ta');
                 const english = [{lang:'en-IN',name:'English'}];
                 speechSynthesis.getVoices = () => english;
                 window.played = [];
@@ -19,6 +19,16 @@ class TamilVoiceTest(StaticLiveServerTestCase):
                     return start.apply(this,args);
                 };""")
             page.goto(os.getenv('CHECK_SITE',self.live_server_url),wait_until='domcontentloaded')
+            for code in ('hi', 'te', 'ta'):
+                page.evaluate('played.length=0')
+                page.locator('[aria-controls="language-modal"]').click()
+                page.locator('#language-select').select_option(code)
+                page.locator('#language-modal .close-btn').click()
+                page.wait_for_function('played.length > 0',timeout=15000)
+                self.assertTrue(page.evaluate('played.at(-1)[1] > 0.01'))
+                page.reload(wait_until='domcontentloaded')
+                self.assertEqual(page.locator('html').get_attribute('lang'),code)
+                page.evaluate('played.length=0')
             page.locator('button[onclick*="deposit"]').first.click()
             page.wait_for_function('played.length > 0',timeout=15000)
             count = page.evaluate('played.length')
@@ -34,4 +44,5 @@ class TamilVoiceTest(StaticLiveServerTestCase):
             self.assertFalse(page.evaluate("voiceSystem.isSpeaking"))
             page.evaluate("challanApp.changeLanguage('en')")
             self.assertEqual(page.evaluate("voiceSystem.currentLanguage"), 'en-IN')
+
 

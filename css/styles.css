@@ -1316,18 +1316,18 @@ body.accessibility-reduced-motion *::after {
 }
 
 @media (max-width: 480px) {
-    html[lang="ta"] .screen-header {
+    html:is([lang="ta"],[lang="hi"],[lang="te"]) .screen-header {
         flex-wrap: wrap;
     }
 
-    html[lang="ta"] .screen-title,
-    html[lang="ta"] .transaction-summary h3,
-    html[lang="ta"] .checkbox-label > span:last-child {
+    html:is([lang="ta"],[lang="hi"],[lang="te"]) .screen-title,
+    html:is([lang="ta"],[lang="hi"],[lang="te"]) .transaction-summary h3,
+    html:is([lang="ta"],[lang="hi"],[lang="te"]) .checkbox-label > span:last-child {
         min-width: 0;
         overflow-wrap: anywhere;
     }
 
-    html[lang="ta"] .checkbox-label .checkmark {
+    html:is([lang="ta"],[lang="hi"],[lang="te"]) .checkbox-label .checkmark {
         flex-shrink: 0;
     }
 

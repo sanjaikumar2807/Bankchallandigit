@@ -56,7 +56,7 @@ class ChallanApp {
     }
 
     get locale() {
-        return this.currentLanguage === 'ta' ? 'ta-IN' : 'en-IN';
+        return this.currentLanguage + '-IN';
     }
     
     initializeApp() {
@@ -383,7 +383,7 @@ class ChallanApp {
 
         // Voice feedback
         this.speakText('You selected {type}. Please enter your account number.', {
-            type: this.currentLanguage === 'ta' ? translateChallanText(TRANSACTION_LABELS[type]) : type
+            type: this.currentLanguage !== 'en' ? translateChallanText(TRANSACTION_LABELS[type]) : type
         });
     }
     
@@ -994,7 +994,7 @@ class ChallanApp {
 
     getApiErrorMessage(error, fallback) {
         if (typeof error !== 'string' || !error) return fallback;
-        return this.currentLanguage === 'ta' && translateChallanText(error) === error ? fallback : error;
+        return this.currentLanguage !== 'en' && translateChallanText(error) === error ? fallback : error;
     }
 
     updateVoiceControls() {
@@ -1069,7 +1069,7 @@ class ChallanApp {
             return num.toString();
         };
         
-        const amount = this.currentLanguage === 'ta' || !Number.isInteger(number) ? number : numberToWords(number);
+        const amount = this.currentLanguage !== 'en' || !Number.isInteger(number) ? number : numberToWords(number);
         this.speakText('{amount} rupees', { amount });
     }
     
@@ -1304,7 +1304,7 @@ class ChallanApp {
     }
 
     changeLanguage(language) {
-        if (language !== 'en' && language !== 'ta') return;
+        if (!window.challanI18n.supported(language)) return;
         this.currentLanguage = language;
         window.challanI18n.setLanguage(language);
         this.updateDateTime();
@@ -1355,7 +1355,7 @@ class ChallanApp {
         
         const savedLanguage = localStorage.getItem('language');
         if (savedLanguage) {
-            this.currentLanguage = savedLanguage === 'ta' ? 'ta' : 'en';
+            this.currentLanguage = window.challanI18n.supported(savedLanguage) ? savedLanguage : 'en';
         }
         this.changeLanguage(this.currentLanguage);
         this.loadAccessibilityPreferences();
@@ -1428,7 +1428,7 @@ function closePreferences(id) {
 
 function changeLanguage(language) {
     window.challanApp.changeLanguage(language);
-    if (language === 'ta' && window.challanApp.currentScreen === 'welcome-screen') {
+    if (language !== 'en' && window.challanApp.currentScreen === 'welcome-screen') {
         window.challanApp.speakWelcome();
     }
 }
