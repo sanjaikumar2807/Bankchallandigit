@@ -89,11 +89,8 @@ class VoiceSystem {
             }
         };
 
-        if (this.synthesis.getVoices().length > 0) {
-            loadVoices();
-        } else {
-            this.synthesis.onvoiceschanged = loadVoices;
-        }
+        this.synthesis.onvoiceschanged = loadVoices;
+        loadVoices();
     }
 
     findPreferredVoice(voices) {
@@ -101,6 +98,10 @@ class VoiceSystem {
         const langVoices = voices.filter(voice => voice.lang.startsWith(this.currentLanguage));
 
         if (langVoices.length > 0) {
+            if (this.currentLanguage === 'en-IN') {
+                const heera = langVoices.find(voice => voice.name.startsWith('Microsoft Heera'));
+                if (heera) return heera;
+            }
             // Prefer female voices if available
             const femaleVoice = langVoices.find(voice =>
                 voice.name.toLowerCase().includes('female')
